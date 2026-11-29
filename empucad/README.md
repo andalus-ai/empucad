@@ -12,7 +12,7 @@ the app**) + `flutter_scene` for drawing + a Rust FFI plugin (`flutter_rust_brid
 | Part | State |
 |---|---|
 | Rust engine (`packages/empucad_engine/rust`) | **Built and tested here**: 99 tests, `clippy` clean (Rust 1.89) |
-| Pure-Dart layers (`core`, `domain`, `application`, `data/codec`, camera) | **Analyzed and tested here**: `dart analyze` clean, 186 tests (Dart 3.14.1) |
+| Pure-Dart layers (`core`, `domain`, `application`, `data/codec`, camera) | **Analyzed and tested here**: `dart analyze` clean, 203 tests (Dart 3.14.1) |
 | Rust to Dart bridge (`flutter_rust_bridge` codegen) | **Not run.** Needs Flutter; run `tool/bootstrap_engine.sh` |
 | `data/engine/*` Rust adapters | **Type-checked** against a hand-written stub of the API codegen should produce (not against real generated code) |
 | `presentation/*` (Riverpod, widgets, renderers), `main.dart` | **Written, never compiled.** pub.dev and the Flutter SDK were unreachable where this was built. Expect a round of small compile fixes. |
@@ -164,6 +164,29 @@ Because it parses only the text, it is also an independent test of the generator
 shapes and requires zero findings and a matching time estimate. That test found that inch programs
 printed only three decimals (0.001 in = 25 microns); they now use four, like conventional inch posts.
 It assumes the machine starts at the XY origin (the same convention as the time estimate).
+
+## Design system
+
+Everything visual comes from `lib/core/design/tokens.dart` (plain numbers, so it is unit-tested) and is
+turned into a theme by `presentation/design/`.
+
+* **Tokens:** a 4-point spacing scale (`Space`), radii, sizes (minimum hit target 40 px, 48 px for touch),
+  breakpoints (the side panel becomes a drawer below 900 px; below 600 px the toolbar collapses into
+  menus), and two colour palettes, dark (default) and light, switchable from the toolbar.
+* **Accessibility is tested, not hoped for.** Tests compute WCAG contrast for every text, icon, accent,
+  status and notice colour pairing in both palettes: body and muted text 4.5:1 on every surface, status
+  colours 4.5:1 so a message never depends on colour alone, input outlines 3:1 (decorative dividers are a
+  separate, quieter token). That found that a single "border" colour could not serve both purposes.
+* **Components** (`presentation/design/`): `AppSection` (panel headings), `FieldRow` (fields side by
+  side; replaced 21 hand-spaced gaps), `AppNotice` / `NoticeList` (info, success, warning, error: icon plus
+  text label, announced to screen readers), `AppEmptyState`, `AppIconButton` (required tooltip, 40 px
+  target), `AppMenuButton` (labelled entries with icons and shortcut hints).
+* **Toolbar:** file actions are one labelled **File** menu instead of five unlabelled icons; Align is a
+  labelled menu; on narrow windows the edit actions move into a **More** menu and the workspace switch
+  moves below the title.
+* The only global theme settings are the colour scheme, background and density; component styling lives
+  in the components, so the theme does not depend on Material theme types that change between Flutter
+  versions.
 
 ## Editing: duplicate, arrays, align
 

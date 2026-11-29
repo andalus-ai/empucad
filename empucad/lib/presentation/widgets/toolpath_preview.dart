@@ -2,6 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../core/design/tokens.dart';
+import '../design/palette_context.dart';
+
 /// Top-down 2D view of a toolpath preview buffer (x, y, z, rapid per move). Cuts are blue, rapids grey.
 class ToolpathPreview extends StatelessWidget {
   const ToolpathPreview({super.key, required this.moves});
@@ -11,7 +14,7 @@ class ToolpathPreview extends StatelessWidget {
   Widget build(BuildContext context) => AspectRatio(
         aspectRatio: 1,
         child: DecoratedBox(
-          decoration: BoxDecoration(color: const Color(0xFF14171B), border: Border.all(color: Colors.white24)),
+          decoration: BoxDecoration(color: Color(Palette.dark.background), border: Border.all(color: Color(context.palette.controlBorder))),
           child: ClipRect(child: CustomPaint(painter: _PathPainter(moves))),
         ),
       );
