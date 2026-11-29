@@ -2,6 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../core/design/tokens.dart';
+import '../design/palette_context.dart';
+
 /// Bed-shaped top view of laser moves (x, y, power, rapid per move). Burns are orange, stronger
 /// power is more opaque; travel moves are faint grey. Y is up, like the machine.
 class LaserPreview extends StatelessWidget {
@@ -13,7 +16,7 @@ class LaserPreview extends StatelessWidget {
   Widget build(BuildContext context) => AspectRatio(
         aspectRatio: bedWidth / bedHeight,
         child: DecoratedBox(
-          decoration: BoxDecoration(color: const Color(0xFF14171B), border: Border.all(color: Colors.white24)),
+          decoration: BoxDecoration(color: Color(Palette.dark.background), border: Border.all(color: Color(context.palette.controlBorder))),
           child: ClipRect(child: CustomPaint(painter: _Painter(moves, bedWidth, bedHeight, sMax))),
         ),
       );

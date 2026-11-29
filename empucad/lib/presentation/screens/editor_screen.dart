@@ -5,6 +5,8 @@ import 'package:flutter/material.dart' hide Viewport;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/arrange.dart';
+import '../../core/design/tokens.dart';
 import '../../application/open_document.dart';
 import '../../data/codec/document_codec.dart';
 import '../../domain/entities/scene_node.dart';
@@ -14,8 +16,11 @@ import '../state/engine_providers.dart';
 import '../state/export_service.dart';
 import '../state/scene_providers.dart';
 import '../state/selection_notifier.dart';
+import '../state/theme_notifier.dart';
 import '../state/workspace_notifier.dart';
 import '../viewport/viewport.dart';
+import '../design/app_menu_button.dart';
+import '../widgets/array_dialog.dart';
 import '../widgets/cam_panel.dart';
 import '../widgets/inspector_panel.dart';
 import '../widgets/laser_panel.dart';
@@ -24,8 +29,6 @@ import '../widgets/tool_button.dart';
 
 class EditorScreen extends ConsumerWidget {
   const EditorScreen({super.key});
-
-  static const _wide = 900.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,58 +56,173 @@ class EditorScreen extends ConsumerWidget {
 
     final selectedGroup = sel.length == 1 && doc.find(sel.single) is GroupNode ? sel.single : null;
 
-    final toolbar = [
-      ToolButton(icon: Icons.folder_open, tooltip: 'Open… (.empucad or DabbleCAD .dabble)', onPressed: () => guarded(() async {
-        final text = await ref.read(importServiceProvider).pickText(extensions: const ['empucad', 'dabble']);
-        if (text == null) return;
-        final opened = DocumentOpener.open(text);
-        ed.load(opened.document);
-        if (opened.warnings.isNotEmpty && context.mounted) await _showImportNotes(context, opened.warnings);
-      })),
-      ToolButton(icon: Icons.save, tooltip: 'Save…', onPressed: () => guarded(() async {
-        await ref.read(exportServiceProvider).save(
-              suggestedName: '${doc.name}.empucad',
-              extension: 'empucad',
-              bytes: Uint8List.fromList(utf8.encode(DocumentCodec.encode(doc))),
-            );
-      })),
-      ToolButton(icon: Icons.draw_outlined, tooltip: 'Import SVG…', onPressed: () => guarded(() async {
-        final text = await ref.read(importServiceProvider).pickText(extensions: const ['svg']);
-        if (text == null) return;
-        final node = await ref.read(importSvgProvider)(text, id: ed.nextId(), name: 'SVG');
-        ed.addNode(node);
-        ref.read(selectionProvider.notifier).select(node.id);
-        ref.read(cameraProvider.notifier).frameScene(ref.read(sceneProvider).value);
-      })),
-      ToolButton(icon: Icons.deployed_code_outlined, tooltip: 'Import STL…', onPressed: () => guarded(() async {
-        final bytes = await ref.read(importServiceProvider).pickBytes(extensions: const ['stl']);
-        if (bytes == null) return;
-        final r = await ref.read(importStlProvider)(bytes, id: ed.nextId());
-        ed.addNode(r.node);
-        ref.read(selectionProvider.notifier).select(r.node.id);
-        ref.read(cameraProvider.notifier).frameScene(ref.read(sceneProvider).value);
-        if (r.warnings.isNotEmpty && context.mounted) await _showImportNotes(context, r.warnings, title: 'Check this mesh');
-      })),
-      ToolButton(icon: Icons.view_in_ar, tooltip: 'Export STL…', onPressed: doc.roots.isEmpty ? null : () => guarded(() async {
-        final bytes = await ref.read(exportStlProvider)(doc);
-        if (bytes == null) return snack('Nothing solid to export.');
-        await ref.read(exportServiceProvider).save(suggestedName: '${doc.name}.stl', extension: 'stl', bytes: bytes);
-      })),
-      const VerticalDivider(width: 16),
-      ToolButton(icon: Icons.undo, tooltip: 'Undo', onPressed: editor.canUndo ? ed.undo : null),
-      ToolButton(icon: Icons.redo, tooltip: 'Redo', onPressed: editor.canRedo ? ed.redo : null),
-      const VerticalDivider(width: 16),
-      ToolButton(icon: Icons.delete_outline, tooltip: 'Delete', onPressed: sel.isEmpty ? null : () => ed.delete(sel)),
-      ToolButton(icon: Icons.join_full, tooltip: 'Group (union)', onPressed: sel.length < 2 ? null : () {
-        final id = ed.group(sel);
-        if (id != null) ref.read(selectionProvider.notifier).select(id);
-      }),
+    // ---- actions: each is used by the wide toolbar AND the compact overflow menu
+    Future<void> openFile() => guarded(() async {
+      final text = await ref.read(importServiceProvider).pickText(extensions: const ['empucad', 'dabble']);
+      if (text == null) return;
+      final opened = DocumentOpener.open(text);
+      ed.load(opened.document);
+      if (opened.warnings.isNotEmpty && context.mounted) await _showImportNotes(context, opened.warnings);
+    });
+    Future<void> saveFile() => guarded(() async {
+      await ref
+          .read(exportServiceProvider)
+          .save(
+            suggestedName: '${doc.name}.empucad',
+            extension: 'empucad',
+            bytes: Uint8List.fromList(utf8.encode(DocumentCodec.encode(doc))),
+          );
+    });
+    Future<void> importSvg() => guarded(() async {
+      final text = await ref.read(importServiceProvider).pickText(extensions: const ['svg']);
+      if (text == null) return;
+      final node = await ref.read(importSvgProvider)(text, id: ed.nextId(), name: 'SVG');
+      ed.addNode(node);
+      ref.read(selectionProvider.notifier).select(node.id);
+      ref.read(cameraProvider.notifier).frameScene(ref.read(sceneProvider).value);
+    });
+    Future<void> importStl() => guarded(() async {
+      final bytes = await ref.read(importServiceProvider).pickBytes(extensions: const ['stl']);
+      if (bytes == null) return;
+      final r = await ref.read(importStlProvider)(bytes, id: ed.nextId());
+      ed.addNode(r.node);
+      ref.read(selectionProvider.notifier).select(r.node.id);
+      ref.read(cameraProvider.notifier).frameScene(ref.read(sceneProvider).value);
+      if (r.warnings.isNotEmpty && context.mounted) await _showImportNotes(context, r.warnings, title: 'Check this mesh');
+    });
+    Future<void> exportStl() => guarded(() async {
+      final bytes = await ref.read(exportStlProvider)(doc);
+      if (bytes == null) return snack('Nothing solid to export.');
+      await ref.read(exportServiceProvider).save(suggestedName: '${doc.name}.stl', extension: 'stl', bytes: bytes);
+    });
+    void duplicate() => ref.read(selectionProvider.notifier).setAll(ed.duplicate(sel));
+    void groupSelection() {
+      final id = ed.group(sel);
+      if (id != null) ref.read(selectionProvider.notifier).select(id);
+    }
+
+    void frameAll() => ref.read(cameraProvider.notifier).frameScene(ref.read(sceneProvider).value);
+    final darkTheme = ref.watch(themeModeProvider) == ThemeMode.dark;
+    void toggleTheme() => ref.read(themeModeProvider.notifier).toggle();
+
+    final fileMenu = AppMenuButton(
+      icon: Icons.folder_open,
+      label: 'File',
+      tooltip: 'File: open, save, import and export',
+      entries: [
+        AppMenuEntry(label: 'Open…', icon: Icons.folder_open_outlined, hint: 'EmpuCAD or DabbleCAD', onSelected: openFile),
+        AppMenuEntry(label: 'Save…', icon: Icons.save_outlined, onSelected: saveFile),
+        AppMenuEntry(label: 'Import SVG…', icon: Icons.draw_outlined, dividerBefore: true, onSelected: importSvg),
+        AppMenuEntry(label: 'Import STL…', icon: Icons.deployed_code_outlined, onSelected: importStl),
+        AppMenuEntry(
+          label: 'Export STL…',
+          icon: Icons.view_in_ar,
+          enabled: doc.roots.isNotEmpty,
+          dividerBefore: true,
+          onSelected: exportStl,
+        ),
+      ],
+    );
+    final alignMenu = AppMenuButton(
+      icon: Icons.align_horizontal_left,
+      tooltip: 'Align the selection',
+      entries: [
+        for (final (mode, label, divider) in const [
+          (AlignMode.left, 'Left edges', false),
+          (AlignMode.centerX, 'Centres, left to right', false),
+          (AlignMode.right, 'Right edges', false),
+          (AlignMode.front, 'Front edges', true),
+          (AlignMode.centerY, 'Centres, front to back', false),
+          (AlignMode.back, 'Back edges', false),
+          (AlignMode.base, 'Bottoms', true),
+          (AlignMode.top, 'Tops', false),
+        ])
+          AppMenuEntry(label: label, enabled: sel.length >= 2, dividerBefore: divider, onSelected: () => ed.align(sel, mode)),
+      ],
+    );
+    final undo = ToolButton(icon: Icons.undo, tooltip: 'Undo (Ctrl+Z)', onPressed: editor.canUndo ? ed.undo : null);
+    final redo = ToolButton(icon: Icons.redo, tooltip: 'Redo (Ctrl+Shift+Z)', onPressed: editor.canRedo ? ed.redo : null);
+    const divider = SizedBox(height: 24, child: VerticalDivider(width: Space.lg));
+
+    // the same edit actions as labelled menu rows, for narrow windows
+    final moreMenu = AppMenuButton(
+      icon: Icons.more_vert,
+      tooltip: 'More actions',
+      entries: [
+        AppMenuEntry(label: 'Duplicate', icon: Icons.content_copy, hint: 'Ctrl+D', enabled: sel.isNotEmpty, onSelected: duplicate),
+        AppMenuEntry(label: 'Array…', icon: Icons.grid_view, enabled: sel.isNotEmpty, onSelected: () => showArrayDialog(context)),
+        AppMenuEntry(label: 'Group', icon: Icons.join_full, enabled: sel.length >= 2, dividerBefore: true, onSelected: groupSelection),
+        AppMenuEntry(
+          label: 'Ungroup',
+          icon: Icons.call_split,
+          enabled: selectedGroup != null,
+          onSelected: () => ed.ungroup(selectedGroup!),
+        ),
+        AppMenuEntry(label: 'Toggle hole', icon: Icons.panorama_fish_eye, enabled: sel.isNotEmpty, onSelected: () => ed.toggleHole(sel)),
+        AppMenuEntry(
+          label: 'Delete',
+          icon: Icons.delete_outline,
+          hint: 'Del',
+          enabled: sel.isNotEmpty,
+          dividerBefore: true,
+          onSelected: () => ed.delete(sel),
+        ),
+        AppMenuEntry(
+          label: panMode ? 'Orbit mode' : 'Pan mode',
+          icon: Icons.pan_tool_alt_outlined,
+          dividerBefore: true,
+          onSelected: ref.read(panModeProvider.notifier).toggle,
+        ),
+        AppMenuEntry(label: 'Frame all', icon: Icons.center_focus_strong, onSelected: frameAll),
+        AppMenuEntry(
+          label: darkTheme ? 'Light theme' : 'Dark theme',
+          icon: darkTheme ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          onSelected: toggleTheme,
+        ),
+      ],
+    );
+
+    final wideActions = <Widget>[
+      fileMenu,
+      divider,
+      undo,
+      redo,
+      divider,
+      ToolButton(icon: Icons.content_copy, tooltip: 'Duplicate (Ctrl+D)', onPressed: sel.isEmpty ? null : duplicate),
+      ToolButton(icon: Icons.grid_view, tooltip: 'Array…', onPressed: sel.isEmpty ? null : () => showArrayDialog(context)),
+      alignMenu,
+      ToolButton(icon: Icons.delete_outline, tooltip: 'Delete (Del)', onPressed: sel.isEmpty ? null : () => ed.delete(sel)),
+      ToolButton(icon: Icons.join_full, tooltip: 'Group (union)', onPressed: sel.length < 2 ? null : groupSelection),
       ToolButton(icon: Icons.call_split, tooltip: 'Ungroup', onPressed: selectedGroup == null ? null : () => ed.ungroup(selectedGroup)),
       ToolButton(icon: Icons.panorama_fish_eye, tooltip: 'Toggle hole', onPressed: sel.isEmpty ? null : () => ed.toggleHole(sel)),
-      const VerticalDivider(width: 16),
-      ToolButton(icon: Icons.pan_tool_alt_outlined, tooltip: 'Pan mode', active: panMode, onPressed: ref.read(panModeProvider.notifier).toggle),
-      ToolButton(icon: Icons.center_focus_strong, tooltip: 'Frame all', onPressed: () => ref.read(cameraProvider.notifier).frameScene(ref.read(sceneProvider).value)),
+      divider,
+      ToolButton(
+        icon: Icons.pan_tool_alt_outlined,
+        tooltip: 'Pan mode',
+        active: panMode,
+        onPressed: ref.read(panModeProvider.notifier).toggle,
+      ),
+      ToolButton(icon: Icons.center_focus_strong, tooltip: 'Frame all', onPressed: frameAll),
+      ToolButton(
+        icon: darkTheme ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        tooltip: darkTheme ? 'Switch to the light theme' : 'Switch to the dark theme',
+        onPressed: toggleTheme,
+      ),
+      const SizedBox(width: Space.sm),
     ];
+    final compactActions = <Widget>[fileMenu, undo, redo, moreMenu];
+
+    final workspaceSwitch = SegmentedButton<Workspace>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: const [
+        ButtonSegment(value: Workspace.design, label: Text('Design')),
+        ButtonSegment(value: Workspace.cnc, label: Text('CNC')),
+        ButtonSegment(value: Workspace.laser, label: Text('Laser')),
+      ],
+      selected: {workspace},
+      onSelectionChanged: (s) => ref.read(workspaceProvider.notifier).select(s.single),
+    );
 
     const sidebar = _Sidebar();
 
@@ -113,6 +231,12 @@ class EditorScreen extends ConsumerWidget {
         const SingleActivator(LogicalKeyboardKey.delete): () {
           if (sel.isNotEmpty) ed.delete(sel);
         },
+        const SingleActivator(LogicalKeyboardKey.keyD, control: true): () {
+          if (sel.isNotEmpty) duplicate();
+        },
+        const SingleActivator(LogicalKeyboardKey.keyD, meta: true): () {
+          if (sel.isNotEmpty) duplicate();
+        },
         const SingleActivator(LogicalKeyboardKey.keyZ, control: true): ed.undo,
         const SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true): ed.redo,
         const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): ed.undo,
@@ -120,41 +244,56 @@ class EditorScreen extends ConsumerWidget {
       },
       child: Focus(
         autofocus: true,
-        child: LayoutBuilder(builder: (context, box) {
-          final wide = box.maxWidth >= _wide;
-          return Scaffold(
-            appBar: AppBar(
-              title: Row(children: [
-                const Text('EmpuCAD'),
-                const SizedBox(width: 16),
-                SegmentedButton<Workspace>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                  segments: const [
-                    ButtonSegment(value: Workspace.design, label: Text('Design')),
-                    ButtonSegment(value: Workspace.cnc, label: Text('CNC')),
-                    ButtonSegment(value: Workspace.laser, label: Text('Laser')),
-                  ],
-                  selected: {workspace},
-                  onSelectionChanged: (s) => ref.read(workspaceProvider.notifier).select(s.single),
-                ),
-              ]),
-              actions: toolbar,
-              toolbarHeight: 48,
-            ),
-            endDrawer: wide ? null : const Drawer(child: SafeArea(child: sidebar)),
-            floatingActionButton: wide
-                ? null
-                : Builder(builder: (c) => FloatingActionButton.small(onPressed: Scaffold.of(c).openEndDrawer, child: const Icon(Icons.tune))),
-            body: wide
-                ? const Row(children: [
-                    Expanded(child: Viewport()),
-                    VerticalDivider(width: 1),
-                    SizedBox(width: 340, child: sidebar),
-                  ])
-                : const Viewport(),
-          );
-        }),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final wide = box.maxWidth >= Breakpoints.sidebar;
+            final compact = box.maxWidth < Breakpoints.compact;
+            return Scaffold(
+              appBar: AppBar(
+                title: compact
+                    ? const Text('EmpuCAD')
+                    : Row(
+                        children: [
+                          const Text('EmpuCAD'),
+                          const SizedBox(width: Space.lg),
+                          Flexible(child: workspaceSwitch),
+                        ],
+                      ),
+                actions: compact ? compactActions : wideActions,
+                toolbarHeight: Sizes.toolbarHeight,
+                // narrow windows have no room for the workspace switch beside the title
+                bottom: compact
+                    ? PreferredSize(
+                        preferredSize: const Size.fromHeight(Sizes.toolbarHeight),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: Space.sm),
+                          child: workspaceSwitch,
+                        ),
+                      )
+                    : null,
+              ),
+              endDrawer: wide ? null : const Drawer(child: SafeArea(child: sidebar)),
+              floatingActionButton: wide
+                  ? null
+                  : Builder(
+                      builder: (c) => FloatingActionButton.small(
+                        tooltip: 'Open the side panel',
+                        onPressed: Scaffold.of(c).openEndDrawer,
+                        child: const Icon(Icons.tune),
+                      ),
+                    ),
+              body: wide
+                  ? const Row(
+                      children: [
+                        Expanded(child: Viewport()),
+                        VerticalDivider(width: 1),
+                        SizedBox(width: Sizes.sidebarWidth, child: sidebar),
+                      ],
+                    )
+                  : const Viewport(),
+            );
+          },
+        ),
       ),
     );
   }
@@ -168,40 +307,49 @@ class _Sidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ws = ref.watch(workspaceProvider);
     return SingleChildScrollView(
-      child: Column(children: [
-        const ShapePalette(),
-        const InspectorPanel(),
-        switch (ws) {
-          Workspace.design => const SizedBox.shrink(),
-          Workspace.cnc => const CamPanel(),
-          Workspace.laser => const LaserPanel(),
-        },
-      ]),
+      child: Column(
+        children: [
+          const ShapePalette(),
+          const InspectorPanel(),
+          switch (ws) {
+            Workspace.design => const SizedBox.shrink(),
+            Workspace.cnc => const CamPanel(),
+            Workspace.laser => const LaserPanel(),
+          },
+        ],
+      ),
     );
   }
 }
 
 /// Lists what did not survive importing a DabbleCAD design, so nothing is lost silently.
 Future<void> _showImportNotes(BuildContext context, List<String> notes, {String title = 'Imported with some changes'}) => showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 460,
-          child: SingleChildScrollView(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              for (final n in notes)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  context: context,
+  builder: (c) => AlertDialog(
+    title: Text(title),
+    content: SizedBox(
+      width: 460,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final n in notes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     const Icon(Icons.info_outline, size: 18),
                     const SizedBox(width: 8),
                     Expanded(child: Text(n)),
-                  ]),
+                  ],
                 ),
-            ]),
-          ),
+              ),
+          ],
         ),
-        actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('OK'))],
       ),
-    );
+    ),
+    actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('OK'))],
+  ),
+);

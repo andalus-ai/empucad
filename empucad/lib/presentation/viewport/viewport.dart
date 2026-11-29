@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/laser_job_builder.dart';
+import '../../core/design/tokens.dart';
+import '../design/app_notice.dart';
 import '../../application/picking.dart';
 import '../state/editor_notifier.dart';
 import '../state/scene_providers.dart';
@@ -41,56 +43,66 @@ class _ViewportState extends ConsumerState<Viewport> {
     final result = scene.value;
     final items = result?.items ?? const [];
 
-    return LayoutBuilder(builder: (context, box) {
-      final size = box.biggest;
-      final data = SceneRenderData(
-        items: items,
-        colorOf: (id) => (laserView ? LaserJobBuilder.viewColor(doc, id) : null) ?? doc.find(id)?.color ?? 0xFF9CA3AF,
-        selected: selection,
-        camera: camera,
-      );
-      final cam = ref.read(cameraProvider.notifier);
-      return Stack(children: [
-        Listener(
-          onPointerSignal: (e) {
-            if (e is PointerScrollEvent) cam.zoom(e.scrollDelta.dy > 0 ? 1.1 : 1 / 1.1);
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) {
-              final ray = camera.rayFor(d.localPosition.dx, d.localPosition.dy, size.width, size.height);
-              final hit = Picker.pick(ray, items);
-              ref.read(selectionProvider.notifier).select(hit?.nodeId, additive: HardwareKeyboard.instance.isShiftPressed);
-            },
-            onScaleStart: (_) => _lastScale = 1,
-            onScaleUpdate: (d) {
-              if (d.pointerCount >= 2) {
-                cam.pan(d.focalPointDelta.dx, d.focalPointDelta.dy, size.height);
-                if (d.scale > 0) cam.zoom(_lastScale / d.scale);
-                _lastScale = d.scale;
-              } else if (panMode) {
-                cam.pan(d.focalPointDelta.dx, d.focalPointDelta.dy, size.height);
-              } else {
-                cam.orbit(-d.focalPointDelta.dx * 0.5, d.focalPointDelta.dy * 0.5);
-              }
-            },
-            child: renderer.build(context, data),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final size = box.biggest;
+        final data = SceneRenderData(
+          items: items,
+          colorOf: (id) => (laserView ? LaserJobBuilder.viewColor(doc, id) : null) ?? doc.find(id)?.color ?? 0xFF9CA3AF,
+          selected: selection,
+          camera: camera,
+        );
+        final cam = ref.read(cameraProvider.notifier);
+        return Semantics(
+          container: true,
+          label: '3D viewport. Drag to orbit, scroll or pinch to zoom, tap a shape to select it.',
+          child: Stack(
+            children: [
+              Listener(
+                onPointerSignal: (e) {
+                  if (e is PointerScrollEvent) cam.zoom(e.scrollDelta.dy > 0 ? 1.1 : 1 / 1.1);
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) {
+                    final ray = camera.rayFor(d.localPosition.dx, d.localPosition.dy, size.width, size.height);
+                    final hit = Picker.pick(ray, items);
+                    ref.read(selectionProvider.notifier).select(hit?.nodeId, additive: HardwareKeyboard.instance.isShiftPressed);
+                  },
+                  onScaleStart: (_) => _lastScale = 1,
+                  onScaleUpdate: (d) {
+                    if (d.pointerCount >= 2) {
+                      cam.pan(d.focalPointDelta.dx, d.focalPointDelta.dy, size.height);
+                      if (d.scale > 0) cam.zoom(_lastScale / d.scale);
+                      _lastScale = d.scale;
+                    } else if (panMode) {
+                      cam.pan(d.focalPointDelta.dx, d.focalPointDelta.dy, size.height);
+                    } else {
+                      cam.orbit(-d.focalPointDelta.dx * 0.5, d.focalPointDelta.dy * 0.5);
+                    }
+                  },
+                  child: renderer.build(context, data),
+                ),
+              ),
+              if (scene.isLoading)
+                const Positioned(
+                  top: 8,
+                  right: 8,
+                  child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+              if (result != null && result.warnings.isNotEmpty)
+                Positioned(left: Space.sm, bottom: Space.sm, right: Space.sm, child: NoticeList(result.warnings)),
+              if (scene.hasError)
+                Positioned(
+                  left: Space.sm,
+                  bottom: Space.sm,
+                  right: Space.sm,
+                  child: AppNotice('Could not build the scene: ${scene.error}', kind: NoticeKind.error),
+                ),
+            ],
           ),
-        ),
-        if (scene.isLoading) const Positioned(top: 8, right: 8, child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
-        if (result != null && result.warnings.isNotEmpty) Positioned(left: 8, bottom: 8, right: 8, child: _Banner(result.warnings.join('\n'))),
-        if (scene.hasError) Positioned(left: 8, bottom: 8, right: 8, child: _Banner('Could not build the scene: ${scene.error}')),
-      ]);
-    });
+        );
+      },
+    );
   }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: const Color(0xCC7A2E00), borderRadius: BorderRadius.circular(6)),
-        child: Padding(padding: const EdgeInsets.all(8), child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 12))),
-      );
 }
