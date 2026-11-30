@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:empucad/app.dart';
+import 'package:empucad/presentation/state/editor_notifier.dart';
 import 'package:empucad/presentation/state/engine_providers.dart';
 import 'package:empucad/presentation/state/export_service.dart';
 import 'package:empucad/presentation/viewport/canvas_scene_renderer.dart';
 import 'package:empucad/presentation/viewport/viewport.dart';
+import 'package:empucad/presentation/widgets/outliner_panel.dart';
 import 'package:flutter/material.dart' hide Viewport;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,16 +31,18 @@ void main() {
     addTearDown(tester.view.reset);
 
     final engine = FakeGeometryEngine();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        engineProvider.overrideWithValue(engine),
-        exportServiceProvider.overrideWithValue(_NoFiles()),
-        importServiceProvider.overrideWithValue(_NoFiles()),
-        // flutter_scene needs a GPU; the software renderer runs in tests
-        sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
-      ],
-      child: const EmpuCadApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineProvider.overrideWithValue(engine),
+          exportServiceProvider.overrideWithValue(_NoFiles()),
+          importServiceProvider.overrideWithValue(_NoFiles()),
+          // flutter_scene needs a GPU; the software renderer runs in tests
+          sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
+        ],
+        child: const EmpuCadApp(),
+      ),
+    );
 
     expect(find.text('EmpuCAD'), findsOneWidget);
     expect(find.text('Select a shape to edit it.'), findsOneWidget);
@@ -57,15 +62,17 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        engineProvider.overrideWithValue(FakeGeometryEngine()),
-        exportServiceProvider.overrideWithValue(_NoFiles()),
-        importServiceProvider.overrideWithValue(_NoFiles()),
-        sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
-      ],
-      child: const EmpuCadApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineProvider.overrideWithValue(FakeGeometryEngine()),
+          exportServiceProvider.overrideWithValue(_NoFiles()),
+          importServiceProvider.overrideWithValue(_NoFiles()),
+          sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
+        ],
+        child: const EmpuCadApp(),
+      ),
+    );
 
     await tester.tap(find.text('Laser'));
     await tester.pumpAndSettle();
@@ -79,15 +86,17 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        engineProvider.overrideWithValue(FakeGeometryEngine()),
-        exportServiceProvider.overrideWithValue(_NoFiles()),
-        importServiceProvider.overrideWithValue(_NoFiles()),
-        sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
-      ],
-      child: const EmpuCadApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineProvider.overrideWithValue(FakeGeometryEngine()),
+          exportServiceProvider.overrideWithValue(_NoFiles()),
+          importServiceProvider.overrideWithValue(_NoFiles()),
+          sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
+        ],
+        child: const EmpuCadApp(),
+      ),
+    );
 
     expect(find.text('File'), findsOneWidget);
     expect(find.byTooltip('More actions'), findsOneWidget);
@@ -101,15 +110,17 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        engineProvider.overrideWithValue(FakeGeometryEngine()),
-        exportServiceProvider.overrideWithValue(_NoFiles()),
-        importServiceProvider.overrideWithValue(_NoFiles()),
-        sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
-      ],
-      child: const EmpuCadApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineProvider.overrideWithValue(FakeGeometryEngine()),
+          exportServiceProvider.overrideWithValue(_NoFiles()),
+          importServiceProvider.overrideWithValue(_NoFiles()),
+          sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
+        ],
+        child: const EmpuCadApp(),
+      ),
+    );
 
     await tester.tap(find.text('File'));
     await tester.pumpAndSettle();
@@ -123,5 +134,110 @@ void main() {
     await tester.tap(find.byTooltip('Switch to the light theme'));
     await tester.pumpAndSettle();
     expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.light);
+  });
+
+  Future<ProviderContainer> pumpApp(WidgetTester tester, {Size size = const Size(1400, 900)}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          engineProvider.overrideWithValue(FakeGeometryEngine()),
+          exportServiceProvider.overrideWithValue(_NoFiles()),
+          importServiceProvider.overrideWithValue(_NoFiles()),
+          sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
+        ],
+        child: const EmpuCadApp(),
+      ),
+    );
+    return ProviderScope.containerOf(tester.element(find.byType(EmpuCadApp)));
+  }
+
+  Finder inOutliner(String text) => find.descendant(of: find.byType(OutlinerPanel), matching: find.text(text));
+
+  testWidgets('the object list shows what you add; hide and lock toggle and the status bar says so', (tester) async {
+    await pumpApp(tester);
+    expect(find.textContaining('Nothing here yet'), findsOneWidget);
+    expect(find.text('Nothing selected'), findsOneWidget);
+
+    await tester.tap(find.text('Box'));
+    await tester.pumpAndSettle();
+    expect(inOutliner('Box n1'), findsOneWidget);
+    expect(find.text('Box  20 x 20 x 20 mm'), findsOneWidget, reason: 'the status bar reports the selection\'s size');
+
+    await tester.tap(find.byTooltip('Hide Box n1'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Show Box n1'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Lock Box n1'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Unlock Box n1'), findsOneWidget);
+    expect(find.text('hidden, locked'), findsOneWidget, reason: 'the status bar explains why it behaves differently');
+  });
+
+  testWidgets('double-tapping an object renames it', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Box'));
+    await tester.pumpAndSettle();
+
+    final row = inOutliner('Box n1');
+    await tester.tap(row);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Base plate');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    expect(inOutliner('Base plate'), findsOneWidget);
+    expect(container.read(documentProvider).find('n1')!.name, 'Base plate');
+  });
+
+  testWidgets('arrow keys nudge the selection by the grid step, Shift by ten times it, and the step is selectable', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Box'));
+    await tester.pumpAndSettle();
+    double x() => container.read(documentProvider).find('n1')!.placement.x;
+    expect(x(), 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(x(), 1, reason: 'default grid step is 1 mm');
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(x(), 11, reason: 'Shift moves ten steps');
+
+    await tester.tap(find.text('1 mm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 mm'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(x(), 5, reason: '11 - 5 = 6, snapped to the 5 mm grid');
+  });
+
+  testWidgets('a locked object ignores the arrow keys', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Box'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Lock Box n1'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(container.read(documentProvider).find('n1')!.placement.x, 0);
+  });
+
+  testWidgets('on a narrow window the side panel button is in the toolbar and there is no floating button over the status bar', (
+    tester,
+  ) async {
+    await pumpApp(tester, size: const Size(480, 900));
+    expect(find.byTooltip('Open the side panel'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('Nothing selected'), findsOneWidget, reason: 'the status bar is visible');
+    expect(tester.takeException(), isNull);
   });
 }

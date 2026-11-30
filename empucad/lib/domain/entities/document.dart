@@ -42,6 +42,20 @@ final class Document {
     return walk(roots) ?? const [];
   }
 
+  /// True if the node or any group above it is locked.
+  bool isEffectivelyLocked(String id) => _anyOnPath(id, (n) => n.locked);
+
+  /// True if the node or any group above it is hidden.
+  bool isEffectivelyHidden(String id) => _anyOnPath(id, (n) => n.hidden);
+
+  bool _anyOnPath(String id, bool Function(SceneNode) test) {
+    for (final pid in idPathTo(id)) {
+      final n = find(pid);
+      if (n != null && test(n)) return true;
+    }
+    return false;
+  }
+
   /// Every node, depth first.
   Iterable<SceneNode> get allNodes sync* {
     Iterable<SceneNode> walk(List<SceneNode> ns) sync* {

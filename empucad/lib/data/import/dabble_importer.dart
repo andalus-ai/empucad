@@ -63,10 +63,8 @@ abstract final class DabbleImporter {
   static SceneNode? _node(Object? raw, Mat4 pre, _Ctx c, int depth) {
     if (depth > _maxDepth) throw const FormatException('Groups are nested too deeply');
     if (raw is! Map<String, dynamic>) throw const FormatException('A node must be an object');
-    if (raw['hidden'] == true) {
-      c.hidden++;
-      return null;
-    }
+    // hidden and locked shapes keep those flags instead of being dropped
+    final hidden = raw['hidden'] == true, locked = raw['locked'] == true;
     final world = pre * _matrix(raw["matrix"]);
     final d = world.decompose();
     final placement = Placement(x: d.tx, y: d.ty, z: d.tz, rx: d.rxDeg, ry: d.ryDeg, rz: d.rzDeg);
@@ -100,10 +98,10 @@ abstract final class DabbleImporter {
           placement: placement,
           isHole: hole,
           color: color,
-        );
+        ).withHidden(hidden).withLocked(locked);
       case 'shape':
         if (d.sheared) c.sheared++;
-        return _shape(raw, d, placement, name, hole, color, c);
+        return _shape(raw, d, placement, name, hole, color, c)?.withHidden(hidden).withLocked(locked);
       default:
         c.skip('${raw['type']}');
         return null;
@@ -202,7 +200,7 @@ class _Ctx {
   String newId() => 'i${++_id}';
 
   final Map<String, int> skipped = {};
-  int hidden = 0, rounded = 0, fewSides = 0, elliptical = 0, ellipsoid = 0, frustum = 0, sheared = 0, mirroredGroups = 0, emptyGroups = 0;
+  int rounded = 0, fewSides = 0, elliptical = 0, ellipsoid = 0, frustum = 0, sheared = 0, mirroredGroups = 0, emptyGroups = 0;
   int laserShapes = 0, laserLayersBeyondFive = 0, imageLayers = 0;
 
   void skip(String kind) => skipped[kind] = (skipped[kind] ?? 0) + 1;
@@ -215,7 +213,6 @@ class _Ctx {
       final list = (skipped.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => '${e.key} x${e.value}').join(', ');
       w.add('Skipped $total ${s(total, 'shape', 'shapes')} EmpuCAD does not support yet: $list.');
     }
-    if (hidden > 0) w.add('Skipped $hidden hidden ${s(hidden, 'shape', 'shapes')}.');
     if (emptyGroups > 0) w.add('Dropped $emptyGroups ${s(emptyGroups, 'group', 'groups')} with nothing left in ${s(emptyGroups, 'it', 'them')}.');
     if (rounded > 0) w.add('Rounded corners or bevels were dropped from $rounded ${s(rounded, 'shape', 'shapes')}.');
     if (fewSides > 0) w.add('$fewSides ${s(fewSides, 'cylinder', 'cylinders')} with few sides (such as hexagonal prisms) became round.');

@@ -14,12 +14,15 @@ class LaserPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AspectRatio(
-        aspectRatio: bedWidth / bedHeight,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: Color(Palette.dark.background), border: Border.all(color: Color(context.palette.controlBorder))),
-          child: ClipRect(child: CustomPaint(painter: _Painter(moves, bedWidth, bedHeight, sMax))),
-        ),
-      );
+    aspectRatio: bedWidth / bedHeight,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color(Palette.dark.background),
+        border: Border.all(color: Color(context.palette.controlBorder)),
+      ),
+      child: ClipRect(child: CustomPaint(painter: _Painter(moves, bedWidth, bedHeight, sMax))),
+    ),
+  );
 }
 
 class _Painter extends CustomPainter {

@@ -41,6 +41,7 @@ final class SceneEvaluator {
     _warnings.clear();
     final items = <RenderItem>[];
     for (final root in doc.roots) {
+      if (root.hidden) continue;
       // Mark the whole subtree: a cached group is not re-walked, but its descendants must survive pruning.
       _markSeen(root);
       for (final p in await _parts(root)) {
@@ -107,6 +108,7 @@ final class SceneEvaluator {
       case GroupNode():
         final kids = <_Part>[];
         for (final c in node.children) {
+          if (c.hidden) continue;
           kids.addAll(await _parts(c));
         }
         final combined = node.op == GroupOp.bundle ? kids : await _combine(node, kids);

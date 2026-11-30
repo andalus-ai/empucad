@@ -51,11 +51,11 @@ class _NumberFieldState extends State<NumberField> {
 
   @override
   Widget build(BuildContext context) => TextField(
-        controller: _c,
-        focusNode: _focus,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[-0-9.]'))],
-        decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix, isDense: true, border: const OutlineInputBorder()),
-        onSubmitted: (_) => _commit(),
-      );
+    controller: _c,
+    focusNode: _focus,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[-0-9.]'))],
+    decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix, isDense: true, border: const OutlineInputBorder()),
+    onSubmitted: (_) => _commit(),
+  );
 }

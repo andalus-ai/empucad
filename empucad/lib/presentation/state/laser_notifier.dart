@@ -36,7 +36,9 @@ class LaserNotifier extends Notifier<LaserState> {
       if (bytes == null) return;
       final image = await ref.read(imageDecoderProvider).decode(bytes);
       final previous = ref.read(documentProvider).laser.raster?.settings;
-      ref.read(editorProvider.notifier).setRaster(RasterAsset(name: 'image ${image.width}x${image.height}', image: image, settings: previous ?? const RasterSettings()));
+      ref
+          .read(editorProvider.notifier)
+          .setRaster(RasterAsset(name: 'image ${image.width}x${image.height}', image: image, settings: previous ?? const RasterSettings()));
       state = state.copyWith(result: const AsyncData<LaserResult?>(null));
     } catch (e, st) {
       state = state.copyWith(result: AsyncError(const LaserFailure('That file could not be read as an image.'), st));
@@ -49,17 +51,17 @@ class LaserNotifier extends Notifier<LaserState> {
   }
 
   Future<void> generateLayers() => _run(() {
-        final doc = ref.read(documentProvider);
-        final sel = ref.read(selectionProvider);
-        return ref.read(generateLaserJobProvider)(doc, only: sel.isEmpty ? null : sel);
-      });
+    final doc = ref.read(documentProvider);
+    final sel = ref.read(selectionProvider);
+    return ref.read(generateLaserJobProvider)(doc, only: sel.isEmpty ? null : sel);
+  });
 
   Future<void> generateImage() => _run(() {
-        final doc = ref.read(documentProvider);
-        final asset = doc.laser.raster;
-        if (asset == null) throw const LaserFailure('Load an image first.');
-        return ref.read(generateRasterJobProvider)(asset.image, asset.settings, doc.laser.machine);
-      });
+    final doc = ref.read(documentProvider);
+    final asset = doc.laser.raster;
+    if (asset == null) throw const LaserFailure('Load an image first.');
+    return ref.read(generateRasterJobProvider)(asset.image, asset.settings, doc.laser.machine);
+  });
 
   Future<void> _run(Future<LaserResult> Function() job) async {
     state = state.copyWith(result: const AsyncLoading<LaserResult?>());

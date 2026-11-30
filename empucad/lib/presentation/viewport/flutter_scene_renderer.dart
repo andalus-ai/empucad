@@ -51,8 +51,7 @@ class _SceneHostState extends State<_SceneHost> {
         name: 'workplane',
         mesh: Mesh(
           CuboidGeometry(vm.Vector3(400, 400, 0.4)),
-          PhysicallyBasedMaterial()
-            ..baseColorFactor = vm.Vector4(0.169, 0.184, 0.212, 1),
+          PhysicallyBasedMaterial()..baseColorFactor = vm.Vector4(0.169, 0.184, 0.212, 1),
         ),
       )..localTransform = _zUpToYUp.multiplied(vm.Matrix4.translation(vm.Vector3(150, 150, -0.2)));
       _scene.add(_workplane!);
@@ -88,8 +87,9 @@ class _SceneHostState extends State<_SceneHost> {
     final material = PhysicallyBasedMaterial()
       ..metallicFactor = 0.0
       ..roughnessFactor = 0.65;
-    final node = Node(mesh: Mesh(MeshGeometry.fromArrays(positions: flat.positions, normals: flat.normals), material))
-      ..localTransform = _zUpToYUp;
+    final node = Node(
+      mesh: Mesh(MeshGeometry.fromArrays(positions: flat.positions, normals: flat.normals), material),
+    )..localTransform = _zUpToYUp;
     _scene.add(node);
     return _Entry(node, material);
   }

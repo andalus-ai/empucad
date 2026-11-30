@@ -55,7 +55,8 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   void delete(Set<String> ids) => _commit(DocumentOps.remove(_history.present, ids));
-  void nudge(String id, {double dx = 0, double dy = 0, double dz = 0}) => _commit(DocumentOps.move(_history.present, id, dx: dx, dy: dy, dz: dz));
+  void nudge(String id, {double dx = 0, double dy = 0, double dz = 0}) =>
+      _commit(DocumentOps.move(_history.present, id, dx: dx, dy: dy, dz: dz));
   void toggleHole(Set<String> ids) => _commit(DocumentOps.toggleHole(_history.present, ids));
   void recolor(Set<String> ids, int color) => _commit(DocumentOps.recolor(_history.present, ids, color));
   void setPlacement(String id, Placement p) => _commit(DocumentOps.setPlacement(_history.present, id, p));
@@ -95,6 +96,14 @@ class EditorNotifier extends Notifier<EditorState> {
     return r.newIds;
   }
 
+  void rename(String id, String name) => _commit(DocumentOps.rename(_history.present, id, name));
+  void setHidden(String id, bool hidden) => _commit(DocumentOps.setHidden(_history.present, id, hidden));
+  void setLocked(String id, bool locked) => _commit(DocumentOps.setLocked(_history.present, id, locked));
+
+  /// Moves the selection by (dx, dy, dz) mm; with [snap] > 0 the result lands on the grid.
+  void nudgeSelection(Set<String> ids, {double dx = 0, double dy = 0, double dz = 0, double snap = 0}) =>
+      _commit(DocumentOps.nudge(_history.present, ids, dx: dx, dy: dy, dz: dz, snap: snap));
+
   void updateTool(CncTool t) => _commit(DocumentOps.updateTool(_history.present, t));
   void removeTool(String id) => _commit(DocumentOps.removeTool(_history.present, id));
 
@@ -105,7 +114,21 @@ class EditorNotifier extends Notifier<EditorState> {
       n++;
     }
     final id = 't$n';
-    _commit(DocumentOps.addTool(_history.present, CncTool(id: id, name: '${from.name} copy', kind: from.kind, diameter: from.diameter, feed: from.feed, plunge: from.plunge, rpm: from.rpm, angle: from.angle)));
+    _commit(
+      DocumentOps.addTool(
+        _history.present,
+        CncTool(
+          id: id,
+          name: '${from.name} copy',
+          kind: from.kind,
+          diameter: from.diameter,
+          feed: from.feed,
+          plunge: from.plunge,
+          rpm: from.rpm,
+          angle: from.angle,
+        ),
+      ),
+    );
     return id;
   }
 

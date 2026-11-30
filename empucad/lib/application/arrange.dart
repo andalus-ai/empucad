@@ -24,12 +24,12 @@ abstract final class Arrange {
     final id = nextId();
     idMap[n.id] = id;
     return switch (n) {
-      ShapeNode() => ShapeNode(id: id, name: n.name, kind: n.kind, width: n.width, depth: n.depth, height: n.height, placement: n.placement, isHole: n.isHole, color: n.color),
-      OutlineNode() => OutlineNode(id: id, name: n.name, shapes: n.shapes, height: n.height, placement: n.placement, isHole: n.isHole, color: n.color),
+      ShapeNode() => ShapeNode(id: id, name: n.name, kind: n.kind, width: n.width, depth: n.depth, height: n.height, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked),
+      OutlineNode() => OutlineNode(id: id, name: n.name, shapes: n.shapes, height: n.height, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked),
       MeshNode() => MeshNode(
           id: id, name: n.name, mesh: n.mesh, meshHash: n.meshHash, meshWidth: n.meshWidth, meshDepth: n.meshDepth, meshHeight: n.meshHeight,
-          sx: n.sx, sy: n.sy, sz: n.sz, placement: n.placement, isHole: n.isHole, color: n.color),
-      GroupNode() => GroupNode(id: id, name: n.name, op: n.op, placement: n.placement, isHole: n.isHole, color: n.color, children: [for (final c in n.children) clone(c, nextId, idMap)]),
+          sx: n.sx, sy: n.sy, sz: n.sz, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked),
+      GroupNode() => GroupNode(id: id, name: n.name, op: n.op, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked, children: [for (final c in n.children) clone(c, nextId, idMap)]),
     };
   }
 
@@ -94,6 +94,7 @@ abstract final class Arrange {
     if (all == null) return d;
     var out = d;
     for (final n in sel) {
+      if (d.isEffectivelyLocked(n.id)) continue;
       final b = NodeBounds.of(n);
       if (b == null) continue;
       final (dx, dy, dz) = switch (mode) {

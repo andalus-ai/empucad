@@ -17,12 +17,15 @@ import '../state/export_service.dart';
 import '../state/scene_providers.dart';
 import '../state/selection_notifier.dart';
 import '../state/theme_notifier.dart';
+import '../state/ui_state.dart';
 import '../state/workspace_notifier.dart';
 import '../viewport/viewport.dart';
 import '../design/app_menu_button.dart';
 import '../widgets/array_dialog.dart';
 import '../widgets/cam_panel.dart';
 import '../widgets/inspector_panel.dart';
+import '../widgets/outliner_panel.dart';
+import '../widgets/workspace_status_bar.dart';
 import '../widgets/laser_panel.dart';
 import '../widgets/shape_palette.dart';
 import '../widgets/tool_button.dart';
@@ -39,6 +42,7 @@ class EditorScreen extends ConsumerWidget {
     final panMode = ref.watch(panModeProvider);
     // watched here, not inside the LayoutBuilder callback: Riverpod only allows watch during build
     final workspace = ref.watch(workspaceProvider);
+    final snapNow = ref.watch(snapProvider);
 
     void snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
@@ -210,7 +214,12 @@ class EditorScreen extends ConsumerWidget {
       ),
       const SizedBox(width: Space.sm),
     ];
-    final compactActions = <Widget>[fileMenu, undo, redo, moreMenu];
+    // on a narrow window the side panel lives in a drawer; its button is in the toolbar rather than a floating
+    // button that would sit on top of the status bar
+    final panelButton = Builder(
+      builder: (c) => ToolButton(icon: Icons.tune, tooltip: 'Open the side panel', onPressed: Scaffold.of(c).openEndDrawer),
+    );
+    final compactActions = <Widget>[fileMenu, undo, redo, panelButton, moreMenu];
 
     final workspaceSwitch = SegmentedButton<Workspace>(
       showSelectedIcon: false,
@@ -226,8 +235,28 @@ class EditorScreen extends ConsumerWidget {
 
     const sidebar = _Sidebar();
 
+    // Arrow keys nudge the selection by the grid step (1 mm when snapping is off); Shift moves x10.
+    final unit = snapNow.enabled ? snapNow.step : 1.0;
+    final nudgeBindings = <ShortcutActivator, VoidCallback>{
+      for (final (key, vx, vy, vz) in [
+        (LogicalKeyboardKey.arrowLeft, -1.0, 0.0, 0.0),
+        (LogicalKeyboardKey.arrowRight, 1.0, 0.0, 0.0),
+        (LogicalKeyboardKey.arrowUp, 0.0, 1.0, 0.0),
+        (LogicalKeyboardKey.arrowDown, 0.0, -1.0, 0.0),
+        (LogicalKeyboardKey.pageUp, 0.0, 0.0, 1.0),
+        (LogicalKeyboardKey.pageDown, 0.0, 0.0, -1.0),
+      ])
+        for (final shift in [false, true])
+          SingleActivator(key, shift: shift): () {
+            if (sel.isEmpty) return;
+            final k = unit * (shift ? 10 : 1);
+            ed.nudgeSelection(sel, dx: vx * k, dy: vy * k, dz: vz * k, snap: snapNow.effective);
+          },
+    };
+
     return CallbackShortcuts(
       bindings: {
+        ...nudgeBindings,
         const SingleActivator(LogicalKeyboardKey.delete): () {
           if (sel.isNotEmpty) ed.delete(sel);
         },
@@ -273,24 +302,22 @@ class EditorScreen extends ConsumerWidget {
                     : null,
               ),
               endDrawer: wide ? null : const Drawer(child: SafeArea(child: sidebar)),
-              floatingActionButton: wide
-                  ? null
-                  : Builder(
-                      builder: (c) => FloatingActionButton.small(
-                        tooltip: 'Open the side panel',
-                        onPressed: Scaffold.of(c).openEndDrawer,
-                        child: const Icon(Icons.tune),
-                      ),
-                    ),
-              body: wide
-                  ? const Row(
-                      children: [
-                        Expanded(child: Viewport()),
-                        VerticalDivider(width: 1),
-                        SizedBox(width: Sizes.sidebarWidth, child: sidebar),
-                      ],
-                    )
-                  : const Viewport(),
+              body: Column(
+                children: [
+                  Expanded(
+                    child: wide
+                        ? const Row(
+                            children: [
+                              Expanded(child: Viewport()),
+                              VerticalDivider(width: 1),
+                              SizedBox(width: Sizes.sidebarWidth, child: sidebar),
+                            ],
+                          )
+                        : const Viewport(),
+                  ),
+                  const WorkspaceStatusBar(),
+                ],
+              ),
             );
           },
         ),
@@ -310,6 +337,7 @@ class _Sidebar extends ConsumerWidget {
       child: Column(
         children: [
           const ShapePalette(),
+          const OutlinerPanel(),
           const InspectorPanel(),
           switch (ws) {
             Workspace.design => const SizedBox.shrink(),

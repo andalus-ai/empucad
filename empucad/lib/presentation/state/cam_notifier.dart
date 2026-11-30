@@ -44,20 +44,19 @@ final class CamState {
     bool? dogbones,
     CamSettings? settings,
     AsyncValue<CamResult?>? result,
-  }) =>
-      CamState(
-        kind: kind ?? this.kind,
-        toolId: toolId ?? this.toolId,
-        depth: depth ?? this.depth,
-        stepDown: stepDown ?? this.stepDown,
-        tabCount: tabCount ?? this.tabCount,
-        tabWidth: tabWidth ?? this.tabWidth,
-        tabHeight: tabHeight ?? this.tabHeight,
-        rampLength: rampLength ?? this.rampLength,
-        dogbones: dogbones ?? this.dogbones,
-        settings: settings ?? this.settings,
-        result: result ?? this.result,
-      );
+  }) => CamState(
+    kind: kind ?? this.kind,
+    toolId: toolId ?? this.toolId,
+    depth: depth ?? this.depth,
+    stepDown: stepDown ?? this.stepDown,
+    tabCount: tabCount ?? this.tabCount,
+    tabWidth: tabWidth ?? this.tabWidth,
+    tabHeight: tabHeight ?? this.tabHeight,
+    rampLength: rampLength ?? this.rampLength,
+    dogbones: dogbones ?? this.dogbones,
+    settings: settings ?? this.settings,
+    result: result ?? this.result,
+  );
 }
 
 class CamNotifier extends Notifier<CamState> {

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../core/math/vec3.dart';
+import '../domain/entities/document.dart';
 import 'scene_evaluator.dart';
 
 final class PickHit {
@@ -12,6 +13,11 @@ final class PickHit {
 /// CPU ray picking against evaluated meshes (Moeller-Trumbore). Renderer-independent, so it works
 /// the same with flutter_scene or the canvas fallback.
 abstract final class Picker {
+  /// Like [pick] but skips locked nodes (and nodes inside locked groups), so a locked backdrop never
+  /// swallows clicks meant for what is in front of it. Locked nodes can still be selected from the object list.
+  static PickHit? pickUnlocked(Ray ray, List<RenderItem> items, Document doc) =>
+      pick(ray, [for (final i in items) if (!doc.isEffectivelyLocked(i.nodeId)) i]);
+
   /// Nearest solid hit, or null. Holes are pickable too (so they can be selected and toggled).
   static PickHit? pick(Ray ray, List<RenderItem> items) {
     PickHit? best;

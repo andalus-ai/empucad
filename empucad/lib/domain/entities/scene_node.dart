@@ -9,7 +9,15 @@ enum GroupOp { union, intersect, bundle }
 
 /// A node in the design tree. Sealed so every `switch` over nodes is exhaustive.
 sealed class SceneNode {
-  const SceneNode({required this.id, required this.name, required this.placement, required this.isHole, required this.color});
+  const SceneNode({
+    required this.id,
+    required this.name,
+    required this.placement,
+    required this.isHole,
+    required this.color,
+    this.hidden = false,
+    this.locked = false,
+  });
   final String id;
   final String name;
   final Placement placement;
@@ -18,14 +26,25 @@ sealed class SceneNode {
   /// 0xAARRGGBB
   final int color;
 
+  /// Hidden nodes (and everything inside a hidden group) are not drawn, exported or machined.
+  final bool hidden;
+
+  /// Locked nodes cannot be picked in the viewport or changed by editing commands until unlocked.
+  final bool locked;
+
   SceneNode withPlacement(Placement p);
   SceneNode withName(String n);
   SceneNode withHole(bool h);
   SceneNode withColor(int c);
+  SceneNode withHidden(bool h);
+  SceneNode withLocked(bool l);
 
-  /// Identifies the geometry this node produces. Name and colour are excluded on purpose,
-  /// so renaming or recolouring never triggers a boolean recompute.
+  /// Identifies the geometry this node produces. Name, colour and the lock are excluded on purpose, so
+  /// renaming, recolouring or locking never triggers a boolean recompute. `hidden` IS included: it changes
+  /// what a group is built from.
   String get geometryKey;
+
+  String get _hiddenTag => hidden ? ',H' : '';
 }
 
 final class ShapeNode extends SceneNode {
@@ -39,6 +58,8 @@ final class ShapeNode extends SceneNode {
     super.placement = Placement.origin,
     super.isHole = false,
     super.color = 0xFF3B82F6,
+    super.hidden,
+    super.locked,
   });
 
   final ShapeKind kind;
@@ -56,10 +77,35 @@ final class ShapeNode extends SceneNode {
     Placement placement = Placement.origin,
     bool isHole = false,
     int color = 0xFF3B82F6,
+    bool hidden = false,
+    bool locked = false,
   }) =>
-      ShapeNode(id: id, name: name, kind: kind, width: diameter, depth: diameter, height: height, placement: placement, isHole: isHole, color: color);
+      ShapeNode(
+        id: id,
+        name: name,
+        kind: kind,
+        width: diameter,
+        depth: diameter,
+        height: height,
+        placement: placement,
+        isHole: isHole,
+        color: color,
+        hidden: hidden,
+        locked: locked,
+      );
 
-  ShapeNode copyWith({String? name, double? width, double? depth, double? height, Placement? placement, bool? isHole, int? color}) => ShapeNode(
+  ShapeNode copyWith({
+    String? name,
+    double? width,
+    double? depth,
+    double? height,
+    Placement? placement,
+    bool? isHole,
+    int? color,
+    bool? hidden,
+    bool? locked,
+  }) =>
+      ShapeNode(
         id: id,
         name: name ?? this.name,
         kind: kind,
@@ -69,6 +115,8 @@ final class ShapeNode extends SceneNode {
         placement: placement ?? this.placement,
         isHole: isHole ?? this.isHole,
         color: color ?? this.color,
+        hidden: hidden ?? this.hidden,
+        locked: locked ?? this.locked,
       );
 
   @override
@@ -79,9 +127,13 @@ final class ShapeNode extends SceneNode {
   ShapeNode withHole(bool h) => copyWith(isHole: h);
   @override
   ShapeNode withColor(int c) => copyWith(color: c);
+  @override
+  ShapeNode withHidden(bool h) => copyWith(hidden: h);
+  @override
+  ShapeNode withLocked(bool l) => copyWith(locked: l);
 
   @override
-  String get geometryKey => 'S(${kind.name},$width,$depth,$height,${placement.key},$isHole)';
+  String get geometryKey => 'S(${kind.name},$width,$depth,$height,${placement.key},$isHole$_hiddenTag)';
 }
 
 final class GroupNode extends SceneNode {
@@ -93,12 +145,24 @@ final class GroupNode extends SceneNode {
     super.placement = Placement.origin,
     super.isHole = false,
     super.color = 0xFF9CA3AF,
+    super.hidden,
+    super.locked,
   });
 
   final List<SceneNode> children;
   final GroupOp op;
 
-  GroupNode copyWith({String? name, List<SceneNode>? children, GroupOp? op, Placement? placement, bool? isHole, int? color}) => GroupNode(
+  GroupNode copyWith({
+    String? name,
+    List<SceneNode>? children,
+    GroupOp? op,
+    Placement? placement,
+    bool? isHole,
+    int? color,
+    bool? hidden,
+    bool? locked,
+  }) =>
+      GroupNode(
         id: id,
         name: name ?? this.name,
         children: children ?? this.children,
@@ -106,6 +170,8 @@ final class GroupNode extends SceneNode {
         placement: placement ?? this.placement,
         isHole: isHole ?? this.isHole,
         color: color ?? this.color,
+        hidden: hidden ?? this.hidden,
+        locked: locked ?? this.locked,
       );
 
   @override
@@ -116,9 +182,13 @@ final class GroupNode extends SceneNode {
   GroupNode withHole(bool h) => copyWith(isHole: h);
   @override
   GroupNode withColor(int c) => copyWith(color: c);
+  @override
+  GroupNode withHidden(bool h) => copyWith(hidden: h);
+  @override
+  GroupNode withLocked(bool l) => copyWith(locked: l);
 
   @override
-  String get geometryKey => 'G(${op.name},${placement.key},$isHole,[${children.map((c) => c.geometryKey).join(';')}])';
+  String get geometryKey => 'G(${op.name},${placement.key},$isHole$_hiddenTag,[${children.map((c) => c.geometryKey).join(';')}])';
 }
 
 /// Imported 2D geometry (e.g. from an SVG) extruded `height` mm up from its placement.
@@ -132,6 +202,8 @@ final class OutlineNode extends SceneNode {
     super.placement = Placement.origin,
     super.isHole = false,
     super.color = 0xFFF59E0B,
+    super.hidden,
+    super.locked,
   });
 
   final List<ShapeOutlines> shapes;
@@ -143,7 +215,7 @@ final class OutlineNode extends SceneNode {
       for (final o in s.outlines) ...[o.closed, ...o.points],
   ]);
 
-  OutlineNode copyWith({String? name, double? height, Placement? placement, bool? isHole, int? color}) => OutlineNode(
+  OutlineNode copyWith({String? name, double? height, Placement? placement, bool? isHole, int? color, bool? hidden, bool? locked}) => OutlineNode(
         id: id,
         name: name ?? this.name,
         shapes: shapes,
@@ -151,6 +223,8 @@ final class OutlineNode extends SceneNode {
         placement: placement ?? this.placement,
         isHole: isHole ?? this.isHole,
         color: color ?? this.color,
+        hidden: hidden ?? this.hidden,
+        locked: locked ?? this.locked,
       );
 
   @override
@@ -161,9 +235,13 @@ final class OutlineNode extends SceneNode {
   OutlineNode withHole(bool h) => copyWith(isHole: h);
   @override
   OutlineNode withColor(int c) => copyWith(color: c);
+  @override
+  OutlineNode withHidden(bool h) => copyWith(hidden: h);
+  @override
+  OutlineNode withLocked(bool l) => copyWith(locked: l);
 
   @override
-  String get geometryKey => 'O($height,${placement.key},$isHole,$_fingerprint,${shapes.length})';
+  String get geometryKey => 'O($height,${placement.key},$isHole,$_fingerprint,${shapes.length}$_hiddenTag)';
 }
 
 /// An imported mesh (e.g. from an STL file). The mesh is stored as imported, centred in X/Y with its base
@@ -184,6 +262,8 @@ final class MeshNode extends SceneNode {
     super.placement = Placement.origin,
     super.isHole = false,
     super.color = 0xFF94A3B8,
+    super.hidden,
+    super.locked,
   });
 
   /// Computes the content fingerprint and size once; edits that only move or resize the node reuse them.
@@ -197,6 +277,8 @@ final class MeshNode extends SceneNode {
     Placement placement = Placement.origin,
     bool isHole = false,
     int color = 0xFF94A3B8,
+    bool hidden = false,
+    bool locked = false,
   }) {
     var lo = [double.infinity, double.infinity, double.infinity], hi = [-double.infinity, -double.infinity, -double.infinity];
     final p = mesh.positions;
@@ -208,9 +290,21 @@ final class MeshNode extends SceneNode {
     }
     final empty = p.length < 3;
     return MeshNode(
-      id: id, name: name, mesh: mesh, meshHash: hashMesh(mesh),
-      meshWidth: empty ? 0 : hi[0] - lo[0], meshDepth: empty ? 0 : hi[1] - lo[1], meshHeight: empty ? 0 : hi[2] - lo[2],
-      sx: sx, sy: sy, sz: sz, placement: placement, isHole: isHole, color: color,
+      id: id,
+      name: name,
+      mesh: mesh,
+      meshHash: hashMesh(mesh),
+      meshWidth: empty ? 0 : hi[0] - lo[0],
+      meshDepth: empty ? 0 : hi[1] - lo[1],
+      meshHeight: empty ? 0 : hi[2] - lo[2],
+      sx: sx,
+      sy: sy,
+      sz: sz,
+      placement: placement,
+      isHole: isHole,
+      color: color,
+      hidden: hidden,
+      locked: locked,
     );
   }
 
@@ -246,7 +340,18 @@ final class MeshNode extends SceneNode {
     return copyWith(sx: fx.isNaN ? sx : fx, sy: fy.isNaN ? sy : fy, sz: fz.isNaN ? sz : fz);
   }
 
-  MeshNode copyWith({String? name, Placement? placement, bool? isHole, int? color, double? sx, double? sy, double? sz}) => MeshNode(
+  MeshNode copyWith({
+    String? name,
+    Placement? placement,
+    bool? isHole,
+    int? color,
+    double? sx,
+    double? sy,
+    double? sz,
+    bool? hidden,
+    bool? locked,
+  }) =>
+      MeshNode(
         id: id,
         name: name ?? this.name,
         mesh: mesh,
@@ -260,6 +365,8 @@ final class MeshNode extends SceneNode {
         placement: placement ?? this.placement,
         isHole: isHole ?? this.isHole,
         color: color ?? this.color,
+        hidden: hidden ?? this.hidden,
+        locked: locked ?? this.locked,
       );
 
   @override
@@ -270,7 +377,11 @@ final class MeshNode extends SceneNode {
   MeshNode withHole(bool h) => copyWith(isHole: h);
   @override
   MeshNode withColor(int c) => copyWith(color: c);
+  @override
+  MeshNode withHidden(bool h) => copyWith(hidden: h);
+  @override
+  MeshNode withLocked(bool l) => copyWith(locked: l);
 
   @override
-  String get geometryKey => 'M($meshHash,${mesh.triangleCount},$sx,$sy,$sz,${placement.key},$isHole)';
+  String get geometryKey => 'M($meshHash,${mesh.triangleCount},$sx,$sy,$sz,${placement.key},$isHole$_hiddenTag)';
 }

@@ -27,7 +27,7 @@ abstract final class Footprint {
   static List<FootprintEntry> entries(Document doc, {Set<String>? only}) {
     final out = <FootprintEntry>[];
     void walk(SceneNode n, Mat4 parent, bool selected, List<String> ancestors) {
-      if (n.isHole) return;
+      if (n.isHole || n.hidden) return;
       final m = parent * n.placement.toMatrix();
       final sel = selected || only == null || only.contains(n.id);
       switch (n) {
