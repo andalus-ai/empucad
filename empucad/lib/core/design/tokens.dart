@@ -19,6 +19,9 @@ abstract final class Radii {
 abstract final class Sizes {
   /// Smallest comfortable hit target for a pointer; touch layouts should use [touchTarget].
   static const double minTarget = 40, touchTarget = 48;
+
+  /// Dense lists (object tree rows): still above the WCAG 2.5.8 minimum of 24 px.
+  static const double denseTarget = 32;
   static const double toolbarHeight = 48, sidebarWidth = 340, dialogWidth = 420;
   static const double iconSm = 16, iconMd = 20, iconLg = 24;
 }

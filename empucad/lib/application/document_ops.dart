@@ -9,18 +9,22 @@ import '../domain/laser/laser_models.dart';
 /// Pure document edits. Each returns a new [Document]; none touch state, UI or the engine.
 /// The Riverpod notifier only decides *when* to call these.
 abstract final class DocumentOps {
+  /// The ids that editing commands may change: everything except locked nodes and nodes inside locked groups.
+  static Set<String> editable(Document d, Set<String> ids) => {for (final id in ids) if (!d.isEffectivelyLocked(id)) id};
+
   static Document add(Document d, SceneNode n) => d.copyWith(roots: [...d.roots, n]);
 
-  static Document remove(Document d, Set<String> ids) => d.removeIds(ids);
+  static Document remove(Document d, Set<String> ids) => d.removeIds(editable(d, ids));
 
-  static Document move(Document d, String id, {double dx = 0, double dy = 0, double dz = 0}) =>
-      d.updateNode(id, (n) => n.withPlacement(n.placement.copyWith(x: n.placement.x + dx, y: n.placement.y + dy, z: n.placement.z + dz)));
+  static Document move(Document d, String id, {double dx = 0, double dy = 0, double dz = 0}) => d.isEffectivelyLocked(id)
+      ? d
+      : d.updateNode(id, (n) => n.withPlacement(n.placement.copyWith(x: n.placement.x + dx, y: n.placement.y + dy, z: n.placement.z + dz)));
 
-  static Document setPlacement(Document d, String id, Placement p) => d.updateNode(id, (n) => n.withPlacement(p));
+  static Document setPlacement(Document d, String id, Placement p) => d.isEffectivelyLocked(id) ? d : d.updateNode(id, (n) => n.withPlacement(p));
 
   static Document toggleHole(Document d, Set<String> ids) {
     var out = d;
-    for (final id in ids) {
+    for (final id in editable(d, ids)) {
       out = out.updateNode(id, (n) => n.withHole(!n.isHole));
     }
     return out;
@@ -28,7 +32,7 @@ abstract final class DocumentOps {
 
   static Document recolor(Document d, Set<String> ids, int color) {
     var out = d;
-    for (final id in ids) {
+    for (final id in editable(d, ids)) {
       out = out.updateNode(id, (n) => n.withColor(color));
     }
     return out;
@@ -37,6 +41,7 @@ abstract final class DocumentOps {
   /// Groups top-level nodes in [ids] into one [GroupNode] placed where the first one was.
   /// Returns the document unchanged when fewer than two top-level nodes are selected.
   static Document group(Document d, Set<String> ids, {required String groupId, GroupOp op = GroupOp.union}) {
+    ids = editable(d, ids);
     final picked = d.roots.where((n) => ids.contains(n.id)).toList();
     if (picked.length < 2) return d;
     final at = d.roots.indexWhere((n) => ids.contains(n.id));
@@ -51,7 +56,7 @@ abstract final class DocumentOps {
   /// because its children's rotations cannot be expressed in the simple placement model.
   static Document ungroup(Document d, String groupId) {
     final i = d.roots.indexWhere((n) => n.id == groupId);
-    if (i < 0) return d;
+    if (i < 0 || d.isEffectivelyLocked(groupId)) return d;
     final g = d.roots[i];
     if (g is! GroupNode || g.placement.rx != 0 || g.placement.ry != 0) return d;
     final r = g.placement.rz * math.pi / 180;
@@ -103,5 +108,40 @@ abstract final class DocumentOps {
 
   /// Resizes an imported mesh. No-op for other node kinds or an unknown id.
   static Document resizeMesh(Document d, String id, {double? width, double? depth, double? height, bool keepAspect = false}) =>
-      d.updateNode(id, (n) => n is MeshNode ? n.resized(width: width, depth: depth, height: height, keepAspect: keepAspect) : n);
+      d.isEffectivelyLocked(id) ? d : d.updateNode(id, (n) => n is MeshNode ? n.resized(width: width, depth: depth, height: height, keepAspect: keepAspect) : n);
+
+  /// Renames a node. Blank names are ignored. Allowed on locked nodes: a name is not geometry.
+  static Document rename(Document d, String id, String name) {
+    final n = name.trim();
+    return n.isEmpty ? d : d.updateNode(id, (x) => x.withName(n));
+  }
+
+  static Document setHidden(Document d, String id, bool hidden) => d.updateNode(id, (n) => n.withHidden(hidden));
+  static Document setLocked(Document d, String id, bool locked) => d.updateNode(id, (n) => n.withLocked(locked));
+
+  /// Moves nodes by (dx, dy, dz), skipping locked ones. With [snap] > 0 each moved node's position is first
+  /// moved by the delta and then rounded to the grid, so repeated nudges walk along grid lines.
+  static Document nudge(Document d, Set<String> ids, {double dx = 0, double dy = 0, double dz = 0, double snap = 0}) {
+    var out = d;
+    for (final id in editable(d, ids)) {
+      out = out.updateNode(id, (n) {
+        final p = n.placement;
+        double go(double v, double delta) => snap > 0 && delta != 0 ? Snap.round(v + delta, snap) : v + delta;
+        return n.withPlacement(p.copyWith(x: go(p.x, dx), y: go(p.y, dy), z: go(p.z, dz)));
+      });
+    }
+    return out;
+  }
+}
+
+/// Grid snapping.
+abstract final class Snap {
+  /// Rounds [v] to the nearest multiple of [step] (no change for a non-positive step). Avoids -0.
+  static double round(double v, double step) {
+    if (step <= 0) return v;
+    final r = (v / step).roundToDouble() * step;
+    // clean up binary noise such as 0.30000000000000004
+    final clean = double.parse(r.toStringAsFixed(9));
+    return clean == 0 ? 0.0 : clean;
+  }
 }

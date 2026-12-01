@@ -16,8 +16,7 @@ final class CanvasSceneRenderer implements SceneRenderer {
   final int maxTriangles;
 
   @override
-  Widget build(BuildContext context, SceneRenderData data) =>
-      SizedBox.expand(child: CustomPaint(painter: _Painter(data, maxTriangles)));
+  Widget build(BuildContext context, SceneRenderData data) => SizedBox.expand(child: CustomPaint(painter: _Painter(data, maxTriangles)));
 }
 
 class _Painter extends CustomPainter {
@@ -48,12 +47,16 @@ class _Painter extends CustomPainter {
         if (pa == null || pb == null || pc == null) continue;
         final n = (b - a).cross(c - a).normalized();
         final lit = 0.35 + 0.65 * math.max(0, n.dot(_light.normalized()));
-        tris.add(_Tri(
-          Offset(pa.x, pa.y), Offset(pb.x, pb.y), Offset(pc.x, pc.y),
-          (pa.depth + pb.depth + pc.depth) / 3,
-          _shade(base, lit, item.isHole ? 0.35 : 1.0),
-          selected,
-        ));
+        tris.add(
+          _Tri(
+            Offset(pa.x, pa.y),
+            Offset(pb.x, pb.y),
+            Offset(pc.x, pc.y),
+            (pa.depth + pb.depth + pc.depth) / 3,
+            _shade(base, lit, item.isHole ? 0.35 : 1.0),
+            selected,
+          ),
+        );
       }
     }
     tris.sort((x, y) => y.depth.compareTo(x.depth)); // far first

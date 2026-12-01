@@ -202,6 +202,8 @@ abstract final class DocumentCodec {
       'name': n.name,
       'hole': n.isHole,
       'color': n.color,
+      if (n.hidden) 'hidden': true,
+      if (n.locked) 'locked': true,
       'at': [n.placement.x, n.placement.y, n.placement.z],
       'rot': [n.placement.rx, n.placement.ry, n.placement.rz],
     };
@@ -232,13 +234,14 @@ abstract final class DocumentCodec {
     final name = raw['name'] is String ? raw['name'] as String : id;
     final hole = raw['hole'] == true;
     final color = raw['color'] is int ? raw['color'] as int : 0xFF3B82F6;
+    final hidden = raw['hidden'] == true, locked = raw['locked'] == true;
     switch (raw['type']) {
       case 'shape':
         final kind = ShapeKind.values.where((k) => k.name == raw['kind']).firstOrNull;
         if (kind == null) throw FormatException('Unknown shape kind "${raw['kind']}" in $id');
         final s = _nums(raw, 'size', 3);
         if (s.any((v) => v <= 0)) throw FormatException('Shape $id has a non-positive size');
-        return ShapeNode(id: id, name: name, kind: kind, width: s[0], depth: s[1], height: s[2], placement: placement, isHole: hole, color: color);
+        return ShapeNode(id: id, name: name, kind: kind, width: s[0], depth: s[1], height: s[2], placement: placement, isHole: hole, color: color, hidden: hidden, locked: locked);
       case 'outline':
         final h = raw['height'];
         if (h is! num || !h.isFinite || h <= 0) throw FormatException('Outline $id has an invalid height');
@@ -258,18 +261,18 @@ abstract final class DocumentCodec {
           }
           shapes.add(ShapeOutlines(outlines));
         }
-        return OutlineNode(id: id, name: name, shapes: shapes, height: h.toDouble(), placement: placement, isHole: hole, color: color);
+        return OutlineNode(id: id, name: name, shapes: shapes, height: h.toDouble(), placement: placement, isHole: hole, color: color, hidden: hidden, locked: locked);
       case 'mesh':
         final m = raw['mesh'];
         if (m is! Map<String, dynamic>) throw FormatException('Mesh $id has no mesh data');
         final sc = raw['scale'] == null ? const [1.0, 1.0, 1.0] : _nums(raw, 'scale', 3);
         if (sc.any((v) => v <= 0)) throw FormatException('Mesh $id has a non-positive scale');
-        return MeshNode.fromMesh(id: id, name: name, mesh: MeshCodec.decode(m), sx: sc[0], sy: sc[1], sz: sc[2], placement: placement, isHole: hole, color: color);
+        return MeshNode.fromMesh(id: id, name: name, mesh: MeshCodec.decode(m), sx: sc[0], sy: sc[1], sz: sc[2], placement: placement, isHole: hole, color: color, hidden: hidden, locked: locked);
       case 'group':
         final op = GroupOp.values.where((o) => o.name == raw['op']).firstOrNull ?? GroupOp.union;
         final kids = raw['children'];
         if (kids is! List) throw FormatException('Group $id has no children list');
-        return GroupNode(id: id, name: name, op: op, children: [for (final k in kids) _decodeNode(k, depth + 1)], placement: placement, isHole: hole, color: color);
+        return GroupNode(id: id, name: name, op: op, children: [for (final k in kids) _decodeNode(k, depth + 1)], placement: placement, isHole: hole, color: color, hidden: hidden, locked: locked);
       default:
         throw FormatException('Unknown node type "${raw['type']}"');
     }

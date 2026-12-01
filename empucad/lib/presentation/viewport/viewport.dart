@@ -66,7 +66,7 @@ class _ViewportState extends ConsumerState<Viewport> {
                   behavior: HitTestBehavior.opaque,
                   onTapUp: (d) {
                     final ray = camera.rayFor(d.localPosition.dx, d.localPosition.dy, size.width, size.height);
-                    final hit = Picker.pick(ray, items);
+                    final hit = Picker.pickUnlocked(ray, items, doc);
                     ref.read(selectionProvider.notifier).select(hit?.nodeId, additive: HardwareKeyboard.instance.isShiftPressed);
                   },
                   onScaleStart: (_) => _lastScale = 1,

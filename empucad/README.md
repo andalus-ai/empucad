@@ -12,7 +12,7 @@ the app**) + `flutter_scene` for drawing + a Rust FFI plugin (`flutter_rust_brid
 | Part | State |
 |---|---|
 | Rust engine (`packages/empucad_engine/rust`) | **Built and tested here**: 99 tests, `clippy` clean (Rust 1.89) |
-| Pure-Dart layers (`core`, `domain`, `application`, `data/codec`, camera) | **Analyzed and tested here**: `dart analyze` clean, 203 tests (Dart 3.14.1) |
+| Pure-Dart layers (`core`, `domain`, `application`, `data/codec`, camera) | **Analyzed and tested here**: `dart analyze` clean, 227 tests (Dart 3.14.1) |
 | Rust to Dart bridge (`flutter_rust_bridge` codegen) | **Not run.** Needs Flutter; run `tool/bootstrap_engine.sh` |
 | `data/engine/*` Rust adapters | **Type-checked** against a hand-written stub of the API codegen should produce (not against real generated code) |
 | `presentation/*` (Riverpod, widgets, renderers), `main.dart` | **Written, never compiled.** pub.dev and the Flutter SDK were unreachable where this was built. Expect a round of small compile fixes. |
@@ -165,6 +165,20 @@ shapes and requires zero findings and a matching time estimate. That test found 
 printed only three decimals (0.001 in = 25 microns); they now use four, like conventional inch posts.
 It assumes the machine starts at the XY origin (the same convention as the time estimate).
 
+## Object list, hide/lock and the status bar
+
+* **Objects** (left of the inspector): every shape and group as a tree. Click to select (Shift/Ctrl to add),
+  double-click to rename, the eye hides, the padlock locks, the chevron folds a group.
+* **Hidden** shapes (and everything inside a hidden group) are not drawn, not exported to STL, and not
+  machined or burned. **Locked** shapes cannot be picked in the viewport (a click goes to what is behind
+  them) and are skipped by delete, move, nudge, hole, colour, resize, group/ungroup and align; they can
+  still be selected from the list, renamed, hidden and unlocked. Both are saved in the file and carried over
+  from DabbleCAD (hidden shapes used to be dropped on import).
+* **Status bar:** what is selected and its real size in world coordinates (rotated and grouped shapes
+  included), with "locked"/"hidden" noted, plus the snap controls.
+* **Arrow keys** nudge the selection by the grid step (default 1 mm; PageUp/PageDown for Z); **Shift** moves
+  ten steps. With snap on, a nudged shape lands on the grid, so repeated nudges walk along grid lines.
+
 ## Design system
 
 Everything visual comes from `lib/core/design/tokens.dart` (plain numbers, so it is unit-tested) and is
@@ -180,7 +194,9 @@ turned into a theme by `presentation/design/`.
 * **Components** (`presentation/design/`): `AppSection` (panel headings), `FieldRow` (fields side by
   side; replaced 21 hand-spaced gaps), `AppNotice` / `NoticeList` (info, success, warning, error: icon plus
   text label, announced to screen readers), `AppEmptyState`, `AppIconButton` (required tooltip, 40 px
-  target), `AppMenuButton` (labelled entries with icons and shortcut hints).
+  target, a 32 px dense variant for lists), `AppMenuButton` (labelled entries with icons and shortcut hints),
+  `AppListRow` (selectable row: highlight, hover, focus, screen-reader label), `AppStatusBar`,
+  `showTextPrompt` (one-line dialog).
 * **Toolbar:** file actions are one labelled **File** menu instead of five unlabelled icons; Align is a
   labelled menu; on narrow windows the edit actions move into a **More** menu and the workspace switch
   moves below the title.

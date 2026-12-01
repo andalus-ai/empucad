@@ -12,12 +12,15 @@ class ToolpathPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AspectRatio(
-        aspectRatio: 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: Color(Palette.dark.background), border: Border.all(color: Color(context.palette.controlBorder))),
-          child: ClipRect(child: CustomPaint(painter: _PathPainter(moves))),
-        ),
-      );
+    aspectRatio: 1,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color(Palette.dark.background),
+        border: Border.all(color: Color(context.palette.controlBorder)),
+      ),
+      child: ClipRect(child: CustomPaint(painter: _PathPainter(moves))),
+    ),
+  );
 }
 
 class _PathPainter extends CustomPainter {
@@ -37,9 +40,9 @@ class _PathPainter extends CustomPainter {
     final span = (hi - lo);
     final scale = 0.9 * size.shortestSide / (span.dx > span.dy ? span.dx : span.dy).clamp(1e-6, double.infinity);
     Offset map(int i) => Offset(
-          (m[i * 4] - lo.dx) * scale + (size.width - span.dx * scale) / 2,
-          size.height - ((m[i * 4 + 1] - lo.dy) * scale + (size.height - span.dy * scale) / 2), // Y up
-        );
+      (m[i * 4] - lo.dx) * scale + (size.width - span.dx * scale) / 2,
+      size.height - ((m[i * 4 + 1] - lo.dy) * scale + (size.height - span.dy * scale) / 2), // Y up
+    );
     final cut = Paint()
       ..color = const Color(0xFF4DA3FF)
       ..strokeWidth = 1.2;

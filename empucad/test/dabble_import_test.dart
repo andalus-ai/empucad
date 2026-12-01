@@ -14,13 +14,13 @@ import 'support/fake_geometry_engine.dart';
 Mat4 xf(double tx, double ty, double tz, {double rx = 0, double ry = 0, double rz = 0, double sx = 1, double sy = 1, double sz = 1}) =>
     Mat4.translation(tx, ty, tz) * Mat4.rotationZ(rz) * Mat4.rotationY(ry) * Mat4.rotationX(rx) * Mat4.scaling(sx, sy, sz);
 
-Map<String, Object?> shape(String kind, Mat4 m, {Map<String, Object?>? params, String color = '#ff8800', bool hole = false, bool hidden = false, String name = ''}) => {
+Map<String, Object?> shape(String kind, Mat4 m, {Map<String, Object?>? params, String color = '#ff8800', bool hole = false, bool hidden = false, bool locked = false, String name = ''}) => {
       'id': 'x${m.hashCode}$kind', 'type': 'shape', 'kind': kind, 'name': name, 'params': params ?? {}, 'color': color,
-      'hole': hole, 'transparent': false, 'locked': false, 'hidden': hidden, 'matrix': m.m,
+      'hole': hole, 'transparent': false, 'locked': locked, 'hidden': hidden, 'matrix': m.m,
     };
 
-Map<String, Object?> grp(List<Map<String, Object?>> kids, Mat4 m, {String mode = 'union', bool hole = false}) =>
-    {'id': 'g${kids.length}', 'type': 'group', 'mode': mode, 'name': '', 'color': '#888888', 'hole': hole, 'hidden': false, 'matrix': m.m, 'children': kids};
+Map<String, Object?> grp(List<Map<String, Object?>> kids, Mat4 m, {String mode = 'union', bool hole = false, bool hidden = false}) =>
+    {'id': 'g${kids.length}', 'type': 'group', 'mode': mode, 'name': '', 'color': '#888888', 'hole': hole, 'hidden': hidden, 'matrix': m.m, 'children': kids};
 
 DabbleImport load(List<Map<String, Object?>> nodes, {Map<String, Object?>? laser, String name = 'Bracket'}) =>
     DabbleImporter.fromText(jsonEncode({'app': 'DabbleCAD', 'version': 1, 'name': name, 'nodes': nodes, 'laser': laser}));
@@ -169,19 +169,30 @@ void main() {
   });
 
   group('what cannot come across is reported', () {
-    test('unsupported kinds, hidden shapes and empty groups', () {
+    test('unsupported kinds and empty groups are reported', () {
       final r = load([
         shape('roof', Mat4.identity),
         shape('roof', Mat4.identity),
         shape('torus', Mat4.identity),
-        shape('box', Mat4.identity, hidden: true),
         grp([shape('text', Mat4.identity)], Mat4.identity),
         shape('box', Mat4.identity),
       ]);
       expect(r.document.roots, hasLength(1));
       expect(r.warnings.any((w) => w.contains('roof x2') && w.contains('torus x1') && w.contains('text x1')), isTrue, reason: '${r.warnings}');
-      expect(r.warnings.any((w) => w.contains('hidden')), isTrue);
       expect(r.warnings.any((w) => w.contains('group') && w.contains('Dropped')), isTrue);
+    });
+
+    test('hidden and locked shapes are kept with those flags, not dropped, and nothing is warned', () {
+      final r = load([
+        shape('box', Mat4.identity, hidden: true),
+        grp([shape('box', Mat4.identity), shape('box', xf(5, 0, 0), locked: true)], Mat4.identity, hidden: true),
+      ]);
+      expect(r.warnings, isEmpty);
+      expect(r.document.roots[0].hidden, isTrue);
+      final g = r.document.roots[1] as GroupNode;
+      expect(g.hidden, isTrue);
+      expect(g.children[1].locked, isTrue);
+      expect(g.children[0].locked, isFalse);
     });
 
     test('rounded boxes, bevels, few-sided cylinders, frustums, ellipsoids are simplified with a warning each', () {

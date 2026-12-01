@@ -1,4 +1,5 @@
 import '../core/math/mat4.dart';
+import '../domain/entities/document.dart';
 import '../domain/entities/scene_node.dart';
 
 /// Axis-aligned box in world space (mm).
@@ -79,6 +80,19 @@ abstract final class NodeBounds {
         }
         return acc;
     }
+  }
+
+  /// World bounds of the node with [id] wherever it sits in the tree (the placements of its groups apply).
+  static Bounds? worldOf(Document doc, String id) {
+    final path = doc.idPathTo(id); // leaf first, outermost group last
+    if (path.isEmpty) return null;
+    var parent = Mat4.identity;
+    for (final aid in path.skip(1).toList().reversed) {
+      final a = doc.find(aid);
+      if (a != null) parent = parent * a.placement.toMatrix();
+    }
+    final n = doc.find(id);
+    return n == null ? null : of(n, parent);
   }
 
   /// Union of several nodes' bounds (null if none has any).

@@ -18,17 +18,21 @@ class ShapePalette extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => PanelSection(
-        title: 'Shapes',
-        child: Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (kind, icon, label) in _items)
-            ActionChip(
-              avatar: Icon(icon, size: 18),
-              label: Text(label),
-              onPressed: () {
-                final id = ref.read(editorProvider.notifier).addShape(kind);
-                ref.read(selectionProvider.notifier).select(id);
-              },
-            ),
-        ]),
-      );
+    title: 'Shapes',
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (kind, icon, label) in _items)
+          ActionChip(
+            avatar: Icon(icon, size: 18),
+            label: Text(label),
+            onPressed: () {
+              final id = ref.read(editorProvider.notifier).addShape(kind);
+              ref.read(selectionProvider.notifier).select(id);
+            },
+          ),
+      ],
+    ),
+  );
 }

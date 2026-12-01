@@ -5,13 +5,7 @@ import '../../core/math/vec3.dart';
 /// Z-up orbit camera. Pure math: the renderer reads [eye]/[target]/[up]; picking uses [rayFor].
 /// Immutable; every gesture returns a new camera, which keeps Riverpod state trivial.
 final class OrbitCamera {
-  const OrbitCamera({
-    this.target = Vec3.zero,
-    this.distance = 250,
-    this.azimuthDeg = -45,
-    this.elevationDeg = 30,
-    this.fovDeg = 45,
-  });
+  const OrbitCamera({this.target = Vec3.zero, this.distance = 250, this.azimuthDeg = -45, this.elevationDeg = 30, this.fovDeg = 45});
 
   final Vec3 target;
   final double distance, azimuthDeg, elevationDeg, fovDeg;
@@ -19,20 +13,20 @@ final class OrbitCamera {
   static const _minElevation = -89.0, _maxElevation = 89.0;
 
   OrbitCamera orbit(double dAzimuthDeg, double dElevationDeg) => OrbitCamera(
-        target: target,
-        distance: distance,
-        azimuthDeg: azimuthDeg + dAzimuthDeg,
-        elevationDeg: (elevationDeg + dElevationDeg).clamp(_minElevation, _maxElevation),
-        fovDeg: fovDeg,
-      );
+    target: target,
+    distance: distance,
+    azimuthDeg: azimuthDeg + dAzimuthDeg,
+    elevationDeg: (elevationDeg + dElevationDeg).clamp(_minElevation, _maxElevation),
+    fovDeg: fovDeg,
+  );
 
   OrbitCamera zoom(double factor) => OrbitCamera(
-        target: target,
-        distance: (distance * factor).clamp(1.0, 100000.0),
-        azimuthDeg: azimuthDeg,
-        elevationDeg: elevationDeg,
-        fovDeg: fovDeg,
-      );
+    target: target,
+    distance: (distance * factor).clamp(1.0, 100000.0),
+    azimuthDeg: azimuthDeg,
+    elevationDeg: elevationDeg,
+    fovDeg: fovDeg,
+  );
 
   /// Pan in screen space by `dx`,`dy` pixels for a viewport of height `viewportHeight`.
   OrbitCamera pan(double dx, double dy, double viewportHeight) {
