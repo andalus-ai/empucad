@@ -240,4 +240,37 @@ void main() {
     expect(find.text('Nothing selected'), findsOneWidget, reason: 'the status bar is visible');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Mirror copy to the right adds a second object next to the first and selects both', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Box'));
+    await tester.pumpAndSettle();
+    expect(container.read(documentProvider).roots, hasLength(1));
+
+    await tester.tap(find.byTooltip('Mirror or flip the selection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mirror copy to the right'));
+    await tester.pumpAndSettle();
+
+    final roots = container.read(documentProvider).roots;
+    expect(roots, hasLength(2));
+    expect(
+      roots[1].placement.x,
+      closeTo(roots[0].placement.x + 20, 1e-9),
+      reason: 'a 20 mm box mirrored about its right edge moves 20 mm over',
+    );
+    expect(find.text('2 selected  40 x 20 x 20 mm'), findsOneWidget);
+  });
+
+  testWidgets('Flip left to right keeps one object and can be undone', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Box'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mirror or flip the selection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Flip left ↔ right'));
+    await tester.pumpAndSettle();
+    expect(container.read(documentProvider).roots, hasLength(1));
+    expect(container.read(editorProvider).canUndo, isTrue);
+  });
 }

@@ -27,6 +27,22 @@ abstract final class MeshTools {
     return MeshData(out, m.indices);
   }
 
+  /// Mirror across the local plane x = 0: negates every x and reverses each triangle's winding so the surface
+  /// still faces outward (without that, a mirrored mesh is inside out and has negative volume).
+  static MeshData flipX(MeshData m) {
+    final p = Float32List.fromList(m.positions);
+    for (var i = 0; i < p.length; i += 3) {
+      p[i] = -p[i];
+    }
+    final idx = Uint32List.fromList(m.indices);
+    for (var t = 0; t + 2 < idx.length; t += 3) {
+      final tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+    return MeshData(p, idx);
+  }
+
   /// Convex hull of 2D points given as flat x,y pairs, counter-clockwise, without a repeated end point.
   /// Andrew's monotone chain, O(n log n). Fewer than 3 distinct points give back what is there.
   static List<double> convexHull(List<double> xy) {
@@ -36,8 +52,12 @@ abstract final class MeshTools {
     for (final p in pts) {
       if (uniq.isEmpty || uniq.last != p) uniq.add(p);
     }
-    if (uniq.length < 3) return [for (final p in uniq) ...[p.$1, p.$2]];
-    double cross((double, double) o, (double, double) a, (double, double) b) => (a.$1 - o.$1) * (b.$2 - o.$2) - (a.$2 - o.$2) * (b.$1 - o.$1);
+    if (uniq.length < 3)
+      return [
+        for (final p in uniq) ...[p.$1, p.$2],
+      ];
+    double cross((double, double) o, (double, double) a, (double, double) b) =>
+        (a.$1 - o.$1) * (b.$2 - o.$2) - (a.$2 - o.$2) * (b.$1 - o.$1);
     final hull = <(double, double)>[];
     for (final p in uniq) {
       while (hull.length >= 2 && cross(hull[hull.length - 2], hull.last, p) <= 0) {
@@ -54,6 +74,8 @@ abstract final class MeshTools {
       hull.add(p);
     }
     hull.removeLast();
-    return [for (final p in hull) ...[p.$1, p.$2]];
+    return [
+      for (final p in hull) ...[p.$1, p.$2],
+    ];
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/arrange.dart';
 import '../../application/document_ops.dart';
+import '../../application/mirror.dart';
 import '../../application/history.dart';
 import '../../domain/cnc/tool_library.dart';
 import '../../domain/entities/document.dart';
@@ -88,6 +89,14 @@ class EditorNotifier extends Notifier<EditorState> {
       _arranged(Arrange.grid(_history.present, ids, rows: rows, columns: columns, dx: dx, dy: dy, nextId: _newId));
   List<String> circularArray(Set<String> ids, {required int count, required double cx, required double cy, double totalAngle = 360}) =>
       _arranged(Arrange.circular(_history.present, ids, count: count, cx: cx, cy: cy, totalAngle: totalAngle, nextId: _newId));
+
+  /// Flips the selection in place, or (with [copy]) adds mirrored copies. Returns the ids of any copies.
+  List<String> mirror(Set<String> ids, {required MirrorAxis axis, required MirrorPlane plane, required bool copy}) {
+    final r = Mirror.apply(_history.present, ids, axis: axis, plane: plane, copy: copy, nextId: _newId);
+    if (!identical(r.document, _history.present)) _commit(r.document);
+    return r.newIds;
+  }
+
   void align(Set<String> ids, AlignMode mode) => _commit(Arrange.align(_history.present, ids, mode));
 
   List<String> _arranged(ArrangeResult r) {
