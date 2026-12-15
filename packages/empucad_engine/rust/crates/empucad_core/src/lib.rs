@@ -19,6 +19,7 @@ pub mod geom2d;
 pub mod laser;
 pub mod raster;
 pub mod stl;
+pub mod text;
 #[cfg(feature = "svg")]
 pub mod svg;
 #[cfg(feature = "svg")]

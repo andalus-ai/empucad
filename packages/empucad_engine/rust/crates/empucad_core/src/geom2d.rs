@@ -59,6 +59,17 @@ impl Region {
         Self::from_raw(contours.simplify_shape(FillRule::EvenOdd))
     }
 
+    /// Like [`Region::from_outlines`] but with the non-zero fill rule, which is what font glyphs use: contours
+    /// that overlap in the same direction (variable fonts do this on purpose) merge, while a contour wound
+    /// the opposite way is a hole. The even-odd rule would carve the overlaps out as holes.
+    pub fn from_outlines_nonzero(outlines: &[Polyline]) -> Self {
+        let contours: Vec<Vec<Pt>> = outlines.iter().filter(|p| p.closed && p.pts.len() > 2).map(|p| p.pts.clone()).collect();
+        if contours.is_empty() {
+            return Self::default();
+        }
+        Self::from_raw(contours.simplify_shape(FillRule::NonZero))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.shapes.is_empty()
     }
@@ -136,6 +147,18 @@ mod tests {
         assert_eq!(r.shapes.len(), 1);
         assert_eq!(r.shapes[0].len(), 2);
         assert_abs_diff_eq!(r.area(), 400.0 - 100.0, epsilon = 1e-6);
+    }
+
+    #[test]
+    fn nonzero_merges_same_direction_overlaps_where_even_odd_carves_them_out() {
+        let a = Polyline::closed(vec![[0., 0.], [10., 0.], [10., 10.], [0., 10.]]);
+        let b = Polyline::closed(vec![[5., 0.], [15., 0.], [15., 10.], [5., 10.]]); // overlaps a, same winding
+        assert_abs_diff_eq!(Region::from_outlines_nonzero(&[a.clone(), b.clone()]).area(), 150.0, epsilon = 1e-6);
+        assert_abs_diff_eq!(Region::from_outlines(&[a.clone(), b.clone()]).area(), 100.0, epsilon = 1e-6);
+        // an opposite-wound inner contour is still a hole
+        let mut hole = Polyline::closed(vec![[3., 3.], [7., 3.], [7., 7.], [3., 7.]]);
+        hole.pts.reverse();
+        assert_abs_diff_eq!(Region::from_outlines_nonzero(&[a, hole]).area(), 100.0 - 16.0, epsilon = 1e-6);
     }
 
     #[test]
