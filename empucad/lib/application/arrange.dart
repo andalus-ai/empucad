@@ -25,7 +25,7 @@ abstract final class Arrange {
     idMap[n.id] = id;
     return switch (n) {
       ShapeNode() => ShapeNode(id: id, name: n.name, kind: n.kind, width: n.width, depth: n.depth, height: n.height, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked),
-      OutlineNode() => OutlineNode(id: id, name: n.name, shapes: n.shapes, height: n.height, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked),
+      OutlineNode() => OutlineNode(id: id, name: n.name, shapes: n.shapes, text: n.text, height: n.height, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked),
       MeshNode() => MeshNode(
           id: id, name: n.name, mesh: n.mesh, meshHash: n.meshHash, meshWidth: n.meshWidth, meshDepth: n.meshDepth, meshHeight: n.meshHeight,
           sx: n.sx, sy: n.sy, sz: n.sz, placement: n.placement, isHole: n.isHole, color: n.color, hidden: n.hidden, locked: n.locked),

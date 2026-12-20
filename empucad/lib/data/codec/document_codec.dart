@@ -4,6 +4,7 @@ import '../../domain/cnc/tool_library.dart';
 import '../../domain/entities/document.dart';
 import '../../domain/entities/outline.dart';
 import '../../domain/entities/placement.dart';
+import '../../domain/entities/text_spec.dart';
 import '../../domain/entities/scene_node.dart';
 import '../../domain/laser/laser_models.dart';
 import 'gray_codec.dart';
@@ -212,6 +213,14 @@ abstract final class DocumentCodec {
       OutlineNode() => {
           'type': 'outline',
           'height': n.height,
+          if (n.text != null)
+            'text': {
+              'text': n.text!.text,
+              'size': n.text!.sizeMm,
+              'spacing': n.text!.letterSpacingMm,
+              'lines': n.text!.lineSpacing,
+              'align': n.text!.align.name,
+            },
           'shapes': [
             for (final sh in n.shapes)
               [
@@ -261,7 +270,8 @@ abstract final class DocumentCodec {
           }
           shapes.add(ShapeOutlines(outlines));
         }
-        return OutlineNode(id: id, name: name, shapes: shapes, height: h.toDouble(), placement: placement, isHole: hole, color: color, hidden: hidden, locked: locked);
+        final text = _decodeText(raw['text'], id);
+        return OutlineNode(id: id, name: name, shapes: shapes, text: text, height: h.toDouble(), placement: placement, isHole: hole, color: color, hidden: hidden, locked: locked);
       case 'mesh':
         final m = raw['mesh'];
         if (m is! Map<String, dynamic>) throw FormatException('Mesh $id has no mesh data');
@@ -276,6 +286,30 @@ abstract final class DocumentCodec {
       default:
         throw FormatException('Unknown node type "${raw['type']}"');
     }
+  }
+
+  static TextSpec? _decodeText(Object? raw, String id) {
+    if (raw == null) return null;
+    if (raw is! Map<String, dynamic>) throw FormatException('Text settings of $id must be an object');
+    double num_(String k, double dflt) {
+      final v = raw[k];
+      if (v == null) return dflt;
+      if (v is! num || !v.isFinite) throw FormatException('Text setting "$k" of $id must be a number');
+      return v.toDouble();
+    }
+
+    final t = raw['text'];
+    if (t is! String) throw FormatException('Text of $id is missing');
+    final spec = TextSpec(
+      text: t,
+      sizeMm: num_('size', 10),
+      letterSpacingMm: num_('spacing', 0),
+      lineSpacing: num_('lines', 1),
+      align: TextAlign.values.where((a) => a.name == raw['align']).firstOrNull ?? TextAlign.left,
+    );
+    final problem = spec.validate();
+    if (problem != null) throw FormatException('Text of $id: $problem');
+    return spec;
   }
 
   static String _str(Map<String, dynamic> m, String k) {
