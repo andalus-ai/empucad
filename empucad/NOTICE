@@ -17,8 +17,13 @@ Rust crates used by the engine (licenses read from each crate's Cargo.toml):
   i_overlay                        MIT OR Apache-2.0   (2D polygon boolean and offset)
   svg2gcode                        MIT                 (SVG to G-code conversion)
   g-code                           MIT OR Apache-2.0
+  ttf-parser                       MIT OR Apache-2.0   (font outlines for text)
   roxmltree                        MIT OR Apache-2.0
   usvg                             Apache-2.0 OR MIT   (SVG parsing for import)
   tiny-skia-path                   BSD-3-Clause        (via usvg)
   thiserror                        MIT OR Apache-2.0
 Run `cargo license` in packages/empucad_engine/rust for the full transitive list before releasing.
+
+Bundled font: Roboto (variable), Copyright 2011 The Roboto Project Authors
+(https://github.com/googlefonts/roboto-classic), licensed under the SIL Open Font License 1.1. The license
+text is shipped next to the font in packages/empucad_engine/assets/fonts/Roboto-OFL.txt.

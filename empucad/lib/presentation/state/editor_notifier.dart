@@ -35,6 +35,9 @@ class EditorNotifier extends Notifier<EditorState> {
   /// A fresh node id (for nodes built outside the notifier, e.g. SVG imports).
   String nextId() => _newId();
 
+  /// Swaps in a rebuilt version of an existing node (same id).
+  void replaceNode(SceneNode node) => _commit(_history.present.updateNode(node.id, (_) => node));
+
   void addNode(SceneNode node) => _commit(DocumentOps.add(_history.present, node));
 
   void _commit(Document d) {

@@ -8,6 +8,7 @@ import '../../core/design/tokens.dart';
 import '../design/app_empty_state.dart';
 import '../design/field_row.dart';
 import 'number_field.dart';
+import 'text_actions.dart';
 import 'panel_section.dart';
 
 /// Edits the single selected node: size (shapes), position, rotation, hole flag.
@@ -114,6 +115,14 @@ class InspectorPanel extends ConsumerWidget {
           ],
           if (node is OutlineNode)
             row([NumberField(label: 'Thickness', value: node.height, min: 0.01, onCommit: (v) => ed.setOutlineHeight(node.id, v))]),
+          if (node is OutlineNode && node.text != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.sm),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(icon: const Icon(Icons.edit_outlined), label: const Text('Edit text…'), onPressed: () => editTextNode(context, ref, node)),
+              ),
+            ),
           row([
             NumberField(
               label: 'X',
