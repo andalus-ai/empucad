@@ -32,7 +32,12 @@ final class RustTextShaper implements TextShaper {
           toleranceMm: 0.02,
         ),
       );
-      return ShapedText(shapes: [for (final s in r.shapes) OutlineMapping.shapeFromRust(s)], widthMm: r.widthMm, heightMm: r.heightMm, missing: r.missing);
+      return ShapedText(
+        shapes: [for (final s in r.shapes) OutlineMapping.shapeFromRust(s)],
+        widthMm: r.widthMm,
+        heightMm: r.heightMm,
+        missing: r.missing,
+      );
     } on rust.EngineApiError catch (e) {
       throw InvalidInputFailure(e.detail);
     }

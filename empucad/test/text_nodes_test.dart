@@ -51,7 +51,13 @@ void main() {
     test('equality covers every field', () {
       const a = TextSpec(text: 'x');
       expect(a == const TextSpec(text: 'x'), isTrue);
-      for (final b in [a.copyWith(text: 'y'), a.copyWith(sizeMm: 11), a.copyWith(letterSpacingMm: 1), a.copyWith(lineSpacing: 2), a.copyWith(align: TextAlign.right)]) {
+      for (final b in [
+        a.copyWith(text: 'y'),
+        a.copyWith(sizeMm: 11),
+        a.copyWith(letterSpacingMm: 1),
+        a.copyWith(lineSpacing: 2),
+        a.copyWith(align: TextAlign.right),
+      ]) {
         expect(a == b, isFalse);
       }
     });
@@ -85,17 +91,17 @@ void main() {
 
   group('editing text', () {
     OutlineNode made() => OutlineNode(
-          id: 't1',
-          name: 'Hello',
-          text: const TextSpec(text: 'Hello'),
-          shapes: const [],
-          height: 4,
-          placement: const Placement(x: 30, y: 12, z: 2, rz: 15),
-          color: 0xFF112233,
-          isHole: true,
-          hidden: true,
-          locked: true,
-        );
+      id: 't1',
+      name: 'Hello',
+      text: const TextSpec(text: 'Hello'),
+      shapes: const [],
+      height: 4,
+      placement: const Placement(x: 30, y: 12, z: 2, rz: 15),
+      color: 0xFF112233,
+      isHole: true,
+      hidden: true,
+      locked: true,
+    );
 
     test('redraws the outlines and keeps position, thickness, colour and every flag', () async {
       final r = await nodes.update(made(), const TextSpec(text: 'Bye', sizeMm: 20));
@@ -109,7 +115,11 @@ void main() {
     test('the name follows the text only while it is still the automatic one', () async {
       expect((await nodes.update(made(), const TextSpec(text: 'Bye'))).node.name, 'Bye');
       final renamed = made().copyWith(name: 'Lid label');
-      expect((await nodes.update(renamed, const TextSpec(text: 'Bye'))).node.name, 'Lid label', reason: 'a name the user chose is never overwritten');
+      expect(
+        (await nodes.update(renamed, const TextSpec(text: 'Bye'))).node.name,
+        'Lid label',
+        reason: 'a name the user chose is never overwritten',
+      );
     });
 
     test('a node that was not made from text cannot be edited as text, and bad text is refused', () async {
@@ -121,16 +131,24 @@ void main() {
 
   group('text is an ordinary outline node everywhere else', () {
     test('it saves and reopens with every setting', () async {
-      final r = await nodes.create(const TextSpec(text: 'Line1\nLine2', sizeMm: 7.5, letterSpacingMm: 0.4, lineSpacing: 1.3, align: TextAlign.center), id: 't1');
+      final r = await nodes.create(
+        const TextSpec(text: 'Line1\nLine2', sizeMm: 7.5, letterSpacingMm: 0.4, lineSpacing: 1.3, align: TextAlign.center),
+        id: 't1',
+      );
       final back = DocumentCodec.decode(DocumentCodec.encode(Document(roots: [r.node]))).roots.single as OutlineNode;
       expect(back.text, r.node.text);
       expect(back.shapes.length, r.node.shapes.length);
     });
 
     test('a plain outline writes no text key; corrupt text settings reject the file', () {
-      final text = DocumentCodec.encode(Document(roots: [OutlineNode(id: 'o', name: 'o', shapes: const [], height: 1)]));
+      final text = DocumentCodec.encode(
+        Document(
+          roots: [OutlineNode(id: 'o', name: 'o', shapes: const [], height: 1)],
+        ),
+      );
       expect(text.contains('"text"'), isFalse);
-      String doc(String t) => '{"app":"EmpuCAD","version":1,"nodes":[{"type":"outline","id":"o","height":1,"shapes":[],"at":[0,0,0],"rot":[0,0,0],"text":$t}]}';
+      String doc(String t) =>
+          '{"app":"EmpuCAD","version":1,"nodes":[{"type":"outline","id":"o","height":1,"shapes":[],"at":[0,0,0],"rot":[0,0,0],"text":$t}]}';
       expect(DocumentCodec.decode(doc('{"text":"ok"}')).roots, hasLength(1));
       for (final bad in ['"x"', '{}', '{"text":"a","size":0}', '{"text":"a","size":"big"}', '{"text":"   "}', '{"text":"a","lines":99}']) {
         expect(() => DocumentCodec.decode(doc(bad)), throwsA(isA<FormatException>()), reason: bad);
@@ -149,7 +167,14 @@ void main() {
 
     test('mirrored text is flipped for real, so it becomes plain outlines rather than lying about its settings', () async {
       final n = (await nodes.create(const TextSpec(text: 'AB'), id: 't1')).node;
-      final r = Mirror.apply(Document(roots: [n]), {'t1'}, axis: MirrorAxis.x, plane: MirrorPlane.center, copy: false, nextId: () => 'x');
+      final r = Mirror.apply(
+        Document(roots: [n]),
+        {'t1'},
+        axis: MirrorAxis.x,
+        plane: MirrorPlane.center,
+        copy: false,
+        nextId: () => 'x',
+      );
       final m = r.document.find('t1') as OutlineNode;
       expect(m.text, isNull);
       expect(m.shapes, hasLength(2));

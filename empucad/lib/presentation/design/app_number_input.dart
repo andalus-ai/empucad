@@ -4,7 +4,14 @@ import 'package:flutter/services.dart';
 /// A numeric field that reports every keystroke as a number, or null while the text is not a valid number.
 /// For dialogs that validate as you type; panels use `NumberField`, which commits on submit.
 class AppNumberInput extends StatefulWidget {
-  const AppNumberInput({super.key, required this.label, required this.initial, required this.onChanged, this.suffix = '', this.signed = false});
+  const AppNumberInput({
+    super.key,
+    required this.label,
+    required this.initial,
+    required this.onChanged,
+    this.suffix = '',
+    this.signed = false,
+  });
   final String label;
   final double initial;
   final ValueChanged<double?> onChanged;
@@ -28,13 +35,13 @@ class _AppNumberInputState extends State<AppNumberInput> {
 
   @override
   Widget build(BuildContext context) => TextField(
-        controller: _c,
-        keyboardType: TextInputType.numberWithOptions(decimal: true, signed: widget.signed),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(widget.signed ? r'[-0-9.]' : r'[0-9.]'))],
-        onChanged: (t) {
-          final v = double.tryParse(t.trim());
-          widget.onChanged(v != null && v.isFinite ? v : null);
-        },
-        decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix, isDense: true, border: const OutlineInputBorder()),
-      );
+    controller: _c,
+    keyboardType: TextInputType.numberWithOptions(decimal: true, signed: widget.signed),
+    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(widget.signed ? r'[-0-9.]' : r'[0-9.]'))],
+    onChanged: (t) {
+      final v = double.tryParse(t.trim());
+      widget.onChanged(v != null && v.isFinite ? v : null);
+    },
+    decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix, isDense: true, border: const OutlineInputBorder()),
+  );
 }

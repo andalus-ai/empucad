@@ -120,7 +120,11 @@ class InspectorPanel extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: Space.sm),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(icon: const Icon(Icons.edit_outlined), label: const Text('Edit text…'), onPressed: () => editTextNode(context, ref, node)),
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit text…'),
+                  onPressed: () => editTextNode(context, ref, node),
+                ),
               ),
             ),
           row([

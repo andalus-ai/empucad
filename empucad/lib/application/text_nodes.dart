@@ -19,10 +19,7 @@ final class TextNodes {
   Future<TextBuild> create(TextSpec spec, {required String id, double thickness = 2}) async {
     if (!thickness.isFinite || thickness <= 0) throw const InvalidInputFailure('Thickness must be greater than zero.');
     final shaped = await _shape(spec);
-    return TextBuild(
-      OutlineNode(id: id, name: spec.label, shapes: shaped.shapes, text: spec, height: thickness),
-      _warnings(shaped),
-    );
+    return TextBuild(OutlineNode(id: id, name: spec.label, shapes: shaped.shapes, text: spec, height: thickness), _warnings(shaped));
   }
 
   /// [node] with its outlines redrawn from [spec]. Position, thickness, colour, name (unless it was still the
@@ -32,10 +29,7 @@ final class TextNodes {
     if (old == null) throw const InvalidInputFailure('That object was not made from text.');
     final shaped = await _shape(spec);
     final autoName = node.name == old.label;
-    return TextBuild(
-      node.copyWith(shapes: shaped.shapes, text: spec, name: autoName ? spec.label : node.name),
-      _warnings(shaped),
-    );
+    return TextBuild(node.copyWith(shapes: shaped.shapes, text: spec, name: autoName ? spec.label : node.name), _warnings(shaped));
   }
 
   Future<ShapedText> _shape(TextSpec spec) async {

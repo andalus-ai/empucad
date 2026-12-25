@@ -16,8 +16,10 @@ final class TextDialogResult {
 
 /// Create (initial == null) or edit text. Validates as you type; the confirm button stays off until the
 /// settings are acceptable, and the reason is shown.
-Future<TextDialogResult?> showTextDialog(BuildContext context, {TextSpec? initial}) =>
-    showDialog<TextDialogResult>(context: context, builder: (_) => _TextDialog(initial: initial));
+Future<TextDialogResult?> showTextDialog(BuildContext context, {TextSpec? initial}) => showDialog<TextDialogResult>(
+  context: context,
+  builder: (_) => _TextDialog(initial: initial),
+);
 
 class _TextDialog extends StatefulWidget {
   const _TextDialog({required this.initial});
@@ -75,17 +77,34 @@ class _TextDialogState extends State<_TextDialog> {
                 minLines: 2,
                 maxLines: 6,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Text', hintText: 'Type here. Press Enter for a new line.', isDense: true, border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Text',
+                  hintText: 'Type here. Press Enter for a new line.',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
               ),
               const SizedBox(height: Space.md),
               FieldRow([
                 AppNumberInput(label: 'Height', initial: _size ?? 10, suffix: 'mm', onChanged: (v) => setState(() => _size = v)),
-                AppNumberInput(label: 'Letter spacing', initial: _spacing ?? 0, suffix: 'mm', signed: true, onChanged: (v) => setState(() => _spacing = v)),
+                AppNumberInput(
+                  label: 'Letter spacing',
+                  initial: _spacing ?? 0,
+                  suffix: 'mm',
+                  signed: true,
+                  onChanged: (v) => setState(() => _spacing = v),
+                ),
               ]),
               const SizedBox(height: Space.sm),
               FieldRow([
                 AppNumberInput(label: 'Line spacing', initial: _lines ?? 1, suffix: '×', onChanged: (v) => setState(() => _lines = v)),
-                if (_creating) AppNumberInput(label: 'Thickness', initial: _thickness ?? 2, suffix: 'mm', onChanged: (v) => setState(() => _thickness = v)),
+                if (_creating)
+                  AppNumberInput(
+                    label: 'Thickness',
+                    initial: _thickness ?? 2,
+                    suffix: 'mm',
+                    onChanged: (v) => setState(() => _thickness = v),
+                  ),
               ]),
               const SizedBox(height: Space.md),
               SegmentedButton<TextAlign>(
