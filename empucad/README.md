@@ -11,8 +11,8 @@ the app**) + `flutter_scene` for drawing + a Rust FFI plugin (`flutter_rust_brid
 
 | Part | State |
 |---|---|
-| Rust engine (`packages/empucad_engine/rust`) | **Built and tested here**: 99 tests, `clippy` clean (Rust 1.89) |
-| Pure-Dart layers (`core`, `domain`, `application`, `data/codec`, camera) | **Analyzed and tested here**: `dart analyze` clean, 244 tests (Dart 3.14.1) |
+| Rust engine (`packages/empucad_engine/rust`) | **Built and tested here**: 115 tests, `clippy` clean (Rust 1.89) |
+| Pure-Dart layers (`core`, `domain`, `application`, `data/codec`, camera) | **Analyzed and tested here**: `dart analyze` clean, 257 tests (Dart 3.14.1) |
 | Rust to Dart bridge (`flutter_rust_bridge` codegen) | **Not run.** Needs Flutter; run `tool/bootstrap_engine.sh` |
 | `data/engine/*` Rust adapters | **Type-checked** against a hand-written stub of the API codegen should produce (not against real generated code) |
 | `presentation/*` (Riverpod, widgets, renderers), `main.dart` | **Written, never compiled.** pub.dev and the Flutter SDK were unreachable where this was built. Expect a round of small compile fixes. |
@@ -129,7 +129,8 @@ packages/empucad_engine/
 | STL import (binary or ASCII) as a saved, movable mesh node | done: centred on the workplane, saved in the file, silhouette for CNC/laser |
 | Duplicate (Ctrl/Cmd+D), arrays (row, grid, circle), align (edges, centres, bottoms, tops) | done |
 | Mirror / flip (in place or as a copy; X, Y, Z) | done: exact for every node type, verified in world space |
-| Text, mesh repair/simplify | not started |
+| Text (any language the bundled font covers), editable, with multi-line, alignment and spacing | done |
+| Mesh repair/simplify | not started |
 | Arc output (G2/G3) | done as an opt-in fit: runs of short cuts on a circle become one arc (planar only, tolerance 0.005 mm); true arc-preserving offsets (`cavalier_contours`) are still future work |
 
 ## Laser workspace
@@ -165,6 +166,26 @@ Because it parses only the text, it is also an independent test of the generator
 shapes and requires zero findings and a matching time estimate. That test found that inch programs
 printed only three decimals (0.001 in = 25 microns); they now use four, like conventional inch posts.
 It assumes the machine starts at the XY origin (the same convention as the time estimate).
+
+## Text
+
+**Text** in the shape palette adds editable text: type it (several lines are fine), set the capital height,
+letter and line spacing, alignment and thickness. Select it and **Edit text...** in the inspector changes any
+of that later, keeping its position, thickness, colour and lock.
+
+* It is drawn from the real glyph shapes of the bundled font, **Roboto** (SIL Open Font License; see
+  `NOTICE`), by the Rust engine (`ttf-parser`). "Height" is the height of capital letters, so a 10 mm text
+  has 10 mm capitals.
+* Text is a normal outline node, so it extrudes, appears in the object list, duplicates, arrays and mirrors,
+  and is machined (pocket, profile, V-carve, engrave) or burned like any other shape. Letters with holes
+  (O, A, B, e, ...) cut correctly: font glyphs use the non-zero fill rule, and variable fonts overlap their
+  strokes on purpose, so each glyph is resolved before it is used (the even-odd rule would carve the overlaps
+  out).
+* Characters the font lacks are reported and left out, not silently dropped.
+* **Mirroring text** flips the real geometry, so the result becomes plain outlines (the text settings are
+  dropped, since editing would un-mirror it).
+* Not done: kerning pairs and ligatures (letters use plain advance widths), right-to-left and joined scripts,
+  choosing a different font.
 
 ## Mirror and flip
 

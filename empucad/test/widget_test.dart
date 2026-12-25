@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:empucad/app.dart';
+import 'package:empucad/domain/entities/scene_node.dart';
 import 'package:empucad/presentation/state/editor_notifier.dart';
 import 'package:empucad/presentation/state/engine_providers.dart';
 import 'package:empucad/presentation/state/export_service.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_geometry_engine.dart';
+import 'support/fake_text_shaper.dart';
 
 /// No real file dialogs in tests.
 class _NoFiles implements ExportService, ImportService {
@@ -144,6 +146,7 @@ void main() {
       ProviderScope(
         overrides: [
           engineProvider.overrideWithValue(FakeGeometryEngine()),
+          textShaperProvider.overrideWithValue(FakeTextShaper()),
           exportServiceProvider.overrideWithValue(_NoFiles()),
           importServiceProvider.overrideWithValue(_NoFiles()),
           sceneRendererProvider.overrideWithValue(const CanvasSceneRenderer()),
@@ -272,5 +275,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(documentProvider).roots, hasLength(1));
     expect(container.read(editorProvider).canUndo, isTrue);
+  });
+
+  testWidgets('Add text validates as you type, puts the text in the object list, and Edit text redraws it', (tester) async {
+    final container = await pumpApp(tester);
+    FilledButton confirm(String label) => tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
+
+    await tester.tap(find.text('Text'));
+    await tester.pumpAndSettle();
+    expect(confirm('Add text').onPressed, isNull, reason: 'nothing typed yet');
+
+    await tester.enterText(find.byType(TextField).first, 'Hello');
+    await tester.pump();
+    expect(confirm('Add text').onPressed, isNotNull);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Height'), '');
+    await tester.pump();
+    expect(find.text('Check the numbers.'), findsOneWidget);
+    expect(confirm('Add text').onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Height'), '12');
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Add text'));
+    await tester.pumpAndSettle();
+    expect(inOutliner('Hello'), findsOneWidget);
+    final made = container.read(documentProvider).roots.single as OutlineNode;
+    expect([made.text!.text, made.text!.sizeMm, made.height], ['Hello', 12, 2]);
+
+    await tester.tap(find.text('Edit text…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Bye');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Apply'));
+    await tester.pumpAndSettle();
+    expect(inOutliner('Bye'), findsOneWidget, reason: 'the automatic name follows the text');
+    expect((container.read(documentProvider).roots.single as OutlineNode).text!.text, 'Bye');
+  });
+
+  testWidgets('cancelling the text dialog adds nothing', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Text'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Nope');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(container.read(documentProvider).roots, isEmpty);
   });
 }
