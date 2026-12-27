@@ -5,6 +5,7 @@ import '../../domain/entities/scene_node.dart';
 import '../state/editor_notifier.dart';
 import '../state/selection_notifier.dart';
 import 'panel_section.dart';
+import 'text_actions.dart';
 
 class ShapePalette extends ConsumerWidget {
   const ShapePalette({super.key});
@@ -32,6 +33,7 @@ class ShapePalette extends ConsumerWidget {
               ref.read(selectionProvider.notifier).select(id);
             },
           ),
+        ActionChip(avatar: const Icon(Icons.title, size: 18), label: const Text('Text'), onPressed: () => addTextNode(context, ref)),
       ],
     ),
   );

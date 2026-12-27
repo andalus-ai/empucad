@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/arrange.dart';
+import '../../application/mirror.dart';
 import '../../core/design/tokens.dart';
 import '../../application/open_document.dart';
 import '../../data/codec/document_codec.dart';
@@ -144,6 +145,44 @@ class EditorScreen extends ConsumerWidget {
           AppMenuEntry(label: label, enabled: sel.length >= 2, dividerBefore: divider, onSelected: () => ed.align(sel, mode)),
       ],
     );
+    // flipping keeps the selection; mirror copies add the copies to it
+    void flip(MirrorAxis axis) => ed.mirror(sel, axis: axis, plane: MirrorPlane.center, copy: false);
+    void mirrorCopy(MirrorAxis axis, MirrorPlane plane) {
+      final made = ed.mirror(sel, axis: axis, plane: plane, copy: true);
+      ref.read(selectionProvider.notifier).setAll([...sel, ...made]);
+    }
+
+    final mirrorEntries = [
+      AppMenuEntry(label: 'Flip left ↔ right', icon: Icons.flip, enabled: sel.isNotEmpty, onSelected: () => flip(MirrorAxis.x)),
+      AppMenuEntry(label: 'Flip front ↔ back', icon: Icons.flip, enabled: sel.isNotEmpty, onSelected: () => flip(MirrorAxis.y)),
+      AppMenuEntry(label: 'Flip upside down', icon: Icons.flip, enabled: sel.isNotEmpty, onSelected: () => flip(MirrorAxis.z)),
+      AppMenuEntry(
+        label: 'Mirror copy to the right',
+        icon: Icons.flip_to_back,
+        enabled: sel.isNotEmpty,
+        dividerBefore: true,
+        onSelected: () => mirrorCopy(MirrorAxis.x, MirrorPlane.positive),
+      ),
+      AppMenuEntry(
+        label: 'Mirror copy to the left',
+        icon: Icons.flip_to_back,
+        enabled: sel.isNotEmpty,
+        onSelected: () => mirrorCopy(MirrorAxis.x, MirrorPlane.negative),
+      ),
+      AppMenuEntry(
+        label: 'Mirror copy to the back',
+        icon: Icons.flip_to_back,
+        enabled: sel.isNotEmpty,
+        onSelected: () => mirrorCopy(MirrorAxis.y, MirrorPlane.positive),
+      ),
+      AppMenuEntry(
+        label: 'Mirror copy to the front',
+        icon: Icons.flip_to_back,
+        enabled: sel.isNotEmpty,
+        onSelected: () => mirrorCopy(MirrorAxis.y, MirrorPlane.negative),
+      ),
+    ];
+    final mirrorMenu = AppMenuButton(icon: Icons.flip, tooltip: 'Mirror or flip the selection', entries: mirrorEntries);
     final undo = ToolButton(icon: Icons.undo, tooltip: 'Undo (Ctrl+Z)', onPressed: editor.canUndo ? ed.undo : null);
     final redo = ToolButton(icon: Icons.redo, tooltip: 'Redo (Ctrl+Shift+Z)', onPressed: editor.canRedo ? ed.redo : null);
     const divider = SizedBox(height: 24, child: VerticalDivider(width: Space.lg));
@@ -155,6 +194,9 @@ class EditorScreen extends ConsumerWidget {
       entries: [
         AppMenuEntry(label: 'Duplicate', icon: Icons.content_copy, hint: 'Ctrl+D', enabled: sel.isNotEmpty, onSelected: duplicate),
         AppMenuEntry(label: 'Array…', icon: Icons.grid_view, enabled: sel.isNotEmpty, onSelected: () => showArrayDialog(context)),
+        ...mirrorEntries.map(
+          (e) => AppMenuEntry(label: e.label, icon: e.icon, enabled: e.enabled, dividerBefore: e.dividerBefore, onSelected: e.onSelected),
+        ),
         AppMenuEntry(label: 'Group', icon: Icons.join_full, enabled: sel.length >= 2, dividerBefore: true, onSelected: groupSelection),
         AppMenuEntry(
           label: 'Ungroup',
@@ -195,6 +237,7 @@ class EditorScreen extends ConsumerWidget {
       ToolButton(icon: Icons.content_copy, tooltip: 'Duplicate (Ctrl+D)', onPressed: sel.isEmpty ? null : duplicate),
       ToolButton(icon: Icons.grid_view, tooltip: 'Array…', onPressed: sel.isEmpty ? null : () => showArrayDialog(context)),
       alignMenu,
+      mirrorMenu,
       ToolButton(icon: Icons.delete_outline, tooltip: 'Delete (Del)', onPressed: sel.isEmpty ? null : () => ed.delete(sel)),
       ToolButton(icon: Icons.join_full, tooltip: 'Group (union)', onPressed: sel.length < 2 ? null : groupSelection),
       ToolButton(icon: Icons.call_split, tooltip: 'Ungroup', onPressed: selectedGroup == null ? null : () => ed.ungroup(selectedGroup)),

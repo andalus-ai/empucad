@@ -62,7 +62,7 @@ abstract final class Outliner {
       GroupOp.intersect => 'Group (intersect)',
       GroupOp.bundle => 'Group (bundle)',
     },
-    OutlineNode() => 'Imported outline',
+    OutlineNode() => n.text != null ? 'Text' : 'Imported outline',
     MeshNode() => 'Imported mesh',
   };
 }

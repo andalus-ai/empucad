@@ -10,6 +10,7 @@ license = "Apache-2.0"
 i_overlay = "6"
 manifold-csg = "0.3"
 thiserror = "2"
+ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 svg2gcode = { version = "0.3.4", optional = true }
 g-code = { version = "0.6", optional = true }
 roxmltree = { version = "0.21", optional = true }

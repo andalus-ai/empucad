@@ -1,6 +1,7 @@
 import 'mesh_data.dart';
 import 'outline.dart';
 import 'placement.dart';
+import 'text_spec.dart';
 
 enum ShapeKind { box, cylinder, sphere, cone }
 
@@ -199,6 +200,7 @@ final class OutlineNode extends SceneNode {
     required super.name,
     required this.shapes,
     required this.height,
+    this.text,
     super.placement = Placement.origin,
     super.isHole = false,
     super.color = 0xFFF59E0B,
@@ -209,16 +211,32 @@ final class OutlineNode extends SceneNode {
   final List<ShapeOutlines> shapes;
   final double height;
 
+  /// Set when this outline was made from text, so the text can be edited again. Null for plain outlines.
+  final TextSpec? text;
+
   // Cheap content fingerprint so identical outlines share a cache entry and edited ones do not.
   late final int _fingerprint = Object.hashAll([
     for (final s in shapes)
       for (final o in s.outlines) ...[o.closed, ...o.points],
   ]);
 
-  OutlineNode copyWith({String? name, double? height, Placement? placement, bool? isHole, int? color, bool? hidden, bool? locked}) => OutlineNode(
+  OutlineNode copyWith({
+    String? name,
+    double? height,
+    Placement? placement,
+    bool? isHole,
+    int? color,
+    bool? hidden,
+    bool? locked,
+    List<ShapeOutlines>? shapes,
+    TextSpec? text,
+    bool clearText = false,
+  }) =>
+      OutlineNode(
         id: id,
         name: name ?? this.name,
-        shapes: shapes,
+        shapes: shapes ?? this.shapes,
+        text: clearText ? null : (text ?? this.text),
         height: height ?? this.height,
         placement: placement ?? this.placement,
         isHole: isHole ?? this.isHole,

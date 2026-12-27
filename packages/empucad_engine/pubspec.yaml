@@ -26,3 +26,6 @@ flutter:
         ffiPlugin: true
       windows:
         ffiPlugin: true
+  assets:
+    - assets/fonts/Roboto.ttf
+    - assets/fonts/Roboto-OFL.txt
