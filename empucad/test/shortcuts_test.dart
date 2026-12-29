@@ -14,7 +14,7 @@ void main() {
         final defs = Shortcuts.all.where((d) => d.action == a).toList();
         expect(defs, hasLength(1), reason: 'action ${a.name}');
         expect(defs.single.label.trim().isEmpty, isFalse);
-        expect(defs.single.chords, isNotEmpty);
+        expect(defs.single.chords.isNotEmpty, isTrue);
       }
       expect(Shortcuts.all, hasLength(ShortcutAction.values.length));
     });
@@ -77,7 +77,7 @@ void main() {
   });
 
   test('gestures are listed with plain wording', () {
-    expect(Shortcuts.gestures, isNotEmpty);
+    expect(Shortcuts.gestures.isNotEmpty, isTrue);
     expect(Shortcuts.gestures.every((g) => g.what.isNotEmpty && g.how.isNotEmpty), isTrue);
   });
 
